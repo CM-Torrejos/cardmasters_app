@@ -18,6 +18,9 @@
   "sales_order_price_list_rate_and_rate_validation_section",
   "bypass_rate_validation_role",
   "production_configurations",
+  "subcontracting_section",
+  "subcontracted_service_items",
+  "subcontracted_finished_good_item",
   "starter_bom_section",
   "default_bom_company",
   "job_cards_section",
@@ -52,6 +55,23 @@
   "wo_in_claiming_status"
  ],
  "fields": [
+  {
+   "fieldname": "subcontracting_section",
+   "fieldtype": "Section Break",
+   "label": "Subcontracting"
+  },
+  {
+   "fieldname": "subcontracted_service_items",
+   "fieldtype": "Table MultiSelect",
+   "label": "Subcontracted Service Items",
+   "options": "Project Items"
+  },
+  {
+   "fieldname": "subcontracted_finished_good_item",
+   "fieldtype": "Link",
+   "label": "Subcontracted Finished Good Item",
+   "options": "Item"
+  },
   {
    "fieldname": "work_order_operation_progress_section",
    "fieldtype": "Section Break",

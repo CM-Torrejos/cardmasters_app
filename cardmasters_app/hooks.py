@@ -42,6 +42,7 @@ fixtures = [
 
 # Client Scripts mapping per DocType
 doctype_js = {
+    "Purchase Order": "public/js/purchase_order.js",
     "Process Statement Of Accounts": "public/js/process_statement_of_accounts.js",
     "Customer": "public/js/customer.js",
     "Sales Order": [
@@ -98,6 +99,9 @@ app_include_css = [
 
 # Server-side document hooks and handlers
 doc_events = {
+    "Purchase Order": {
+        "before_validate": "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
+    },
     "Process Statement Of Accounts": {
         "validate": "cardmasters_app.cardmasters_app.services.soa_templates.validate_statement"
     },
