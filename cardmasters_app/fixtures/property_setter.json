@@ -7821,7 +7821,7 @@
   "property": "field_order",
   "property_type": "Data",
   "row_name": null,
-  "value": "[\"details\", \"operation\", \"status\", \"completed_qty\", \"process_loss_qty\", \"column_break_4\", \"bom\", \"workstation_type\", \"workstation\", \"custom_workstation_hidden\", \"sequence_id\", \"custom_progress\", \"section_break_10\", \"description\", \"estimated_time_and_cost\", \"planned_start_time\", \"hour_rate\", \"time_in_mins\", \"column_break_10\", \"planned_end_time\", \"batch_size\", \"planned_operating_cost\", \"section_break_9\", \"actual_start_time\", \"actual_operation_time\", \"column_break_11\", \"actual_end_time\", \"actual_operating_cost\"]"
+  "value": "[\"details\", \"operation\", \"status\", \"completed_qty\", \"process_loss_qty\", \"column_break_4\", \"bom\", \"workstation_type\", \"workstation\", \"sequence_id\", \"custom_progress\", \"section_break_10\", \"description\", \"estimated_time_and_cost\", \"planned_start_time\", \"hour_rate\", \"time_in_mins\", \"column_break_10\", \"planned_end_time\", \"batch_size\", \"planned_operating_cost\", \"section_break_9\", \"actual_start_time\", \"actual_operation_time\", \"column_break_11\", \"actual_end_time\", \"actual_operating_cost\"]"
  },
  {
   "default_value": null,
