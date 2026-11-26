@@ -315,6 +315,7 @@ frappe.ui.form.on('Work Order', {
         }
 
 		add_repack_damage_button(frm);
+		add_sourcing_buttons(frm);
 		pull_material_request_details(frm);
 	},
 
@@ -388,6 +389,29 @@ var has_work_order_status_action_permissions = function(frm) {
 var cardmasters_job_cards_disabled = function() {
 	const settings = frappe.boot.cardmasters_settings || {};
 	return Boolean(Number(settings.disable_job_cards || 0));
+};
+
+var add_sourcing_buttons = function(frm) {
+	if (frm.is_new() || frm.doc.docstatus === 2) {
+		return;
+	}
+
+	const group = __('SOURCING');
+	const company = frm.doc.company;
+	if (frappe.model.can_create('Purchase Order')) {
+		frm.add_custom_button(__('Procure'), () => {
+			frappe.new_doc('Purchase Order', { company });
+		}, group);
+		frm.add_custom_button(__('Subcontract'), () => {
+			frappe.new_doc('Purchase Order', { company, is_subcontracted: 1 });
+		}, group);
+	}
+
+	if (frappe.model.can_create('Material Request')) {
+		frm.add_custom_button(__('Delegate'), () => {
+			frappe.new_doc('Material Request', { company, work_order: frm.doc.name });
+		}, group);
+	}
 };
 
 var add_damages_and_returns_button = function(frm) {
