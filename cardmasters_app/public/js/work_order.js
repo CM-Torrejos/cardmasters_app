@@ -401,7 +401,7 @@ var add_damages_and_returns_button = function(frm) {
 
 	const today = frappe.datetime.get_today();
 
-	frm.add_custom_button(__('Damages and Returns'), function() {
+	frm.add_custom_button(__('Log Damages'), function() {
 		frappe.new_doc('Damages and Returns', {
 			work_order: frm.doc.name,
 			date: today,
@@ -448,7 +448,7 @@ var add_repack_damage_button = function(frm) {
 				open_repack_damage_stock_entry(defaults);
 			}
 		});
-	}, __('Stock Entry'));
+	}, __('Options'));
 };
 
 var open_repack_damage_stock_entry = function(defaults) {
