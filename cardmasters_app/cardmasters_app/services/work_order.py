@@ -13,31 +13,6 @@ EDITABLE_OPERATION_FIELDS = (
     "batch_size",
 )
 
-PARENT_WORK_ORDER_FIELD = "custom_parent_work_order"
-
-
-def get_linked_stock_work_orders(docname):
-    if not docname:
-        frappe.throw(_("Work Order is required."))
-
-    parent_work_order = frappe.get_doc("Work Order", docname)
-    parent_work_order.check_permission("read")
-
-    return frappe.get_list(
-        "Work Order",
-        filters={PARENT_WORK_ORDER_FIELD: parent_work_order.name},
-        fields=[
-            "name",
-            "item_name",
-            "qty",
-            "status",
-            "workflow_state",
-            "custom_particulars",
-        ],
-        order_by="creation asc",
-    )
-
-
 def get_damages_and_returns_defaults(docname):
     if not docname:
         frappe.throw(_("Work Order is required."))

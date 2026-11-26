@@ -129,15 +129,6 @@ def autofill_work_order_batch_source_fields(doc, method=None):
 
 	This does not create a Batch and intentionally leaves custom_batch blank.
 	"""
-	if doc.get("custom_parent_work_order") and not doc.get("sales_order"):
-		if not doc.get("custom_production_type"):
-			_set_doc_field_if_exists(doc, "custom_production_type", "Make to Stock")
-		_set_doc_field_if_exists(doc, "custom_document", None)
-		_set_doc_field_if_exists(doc, "custom_document_id", None)
-		_set_doc_field_if_exists(doc, "custom_document_item_id", None)
-		_set_doc_field_if_exists(doc, "custom_batch", None)
-		return
-
 	if doc.get("sales_order") and not doc.get("custom_production_type"):
 		_set_doc_field_if_exists(doc, "custom_production_type", "Make to Order")
 

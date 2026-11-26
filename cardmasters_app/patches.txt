@@ -19,3 +19,4 @@ cardmasters_app.cardmasters_app.patches.separate_company_automation_settings
 
 cardmasters_app.cardmasters_app.patches.migrate_damage_tier_rule_to_child_table
 cardmasters_app.cardmasters_app.patches.remove_workstation_jobs_completion
+cardmasters_app.cardmasters_app.patches.remove_work_order_parent_link
