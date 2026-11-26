@@ -396,7 +396,7 @@ var add_sourcing_buttons = function(frm) {
 		return;
 	}
 
-	const group = __('SOURCING');
+	const group = __('Sourcing');
 	const company = frm.doc.company;
 	if (frappe.model.can_create('Purchase Order')) {
 		frm.add_custom_button(__('Procure'), () => {
