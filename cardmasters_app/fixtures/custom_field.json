@@ -19231,5 +19231,17 @@
   "link_filters": "[[\"Batch\",\"item\",\"=\",\"eval:doc.item_code\"]]",
   "name": "Subcontracting Order Item-custom_batch_no",
   "options": "Batch"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Batch",
+  "fieldname": "custom_subcontracting_order",
+  "fieldtype": "Link",
+  "insert_after": "custom_sales_order",
+  "label": "Subcontracting Order",
+  "name": "Batch-custom_subcontracting_order",
+  "no_copy": 1,
+  "options": "Subcontracting Order",
+  "read_only": 1
  }
 ]

@@ -100,7 +100,14 @@ app_include_css = [
 
 # Server-side document hooks and handlers
 doc_events = {
+    "Batch": {
+        "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
+        "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
+    },
     "Subcontracting Order": {
+        "on_submit": "cardmasters_app.cardmasters_app.services.batch_handler.create_subcontracting_order_batches",
+        "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
+        "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
         "validate": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.validate_item_batches",
     },
     "Purchase Order": {

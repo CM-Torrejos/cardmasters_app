@@ -41,6 +41,33 @@ def _build_new_batch_name(so_name: str, soi_docname: str) -> str:
 	return name
 
 
+def create_subcontracting_order_batches(doc, method=None):
+	"""Use the persisted order and finished-good row names as the batch identity."""
+	for row in doc.items:
+		if not frappe.get_cached_value("Item", row.item_code, "has_batch_no"):
+			continue
+
+		batch_id = _build_new_batch_name(doc.name, row.name)
+		existing = frappe.db.get_value(
+			"Batch", batch_id, ["item", "custom_subcontracting_order"], as_dict=True, for_update=True
+		)
+		if existing:
+			if existing.item != row.item_code or existing.custom_subcontracting_order != doc.name:
+				frappe.throw(_("Batch {0} already exists for a different item or source.").format(
+					frappe.bold(batch_id)
+				))
+		else:
+			frappe.get_doc({
+				"doctype": "Batch",
+				"batch_id": batch_id,
+				"item": row.item_code,
+				"custom_subcontracting_order": doc.name,
+			}).insert(ignore_permissions=True)
+
+		if row.custom_batch_no != batch_id:
+			row.db_set("custom_batch_no", batch_id, update_modified=False)
+
+
 def _get_stock_entry_type(doc) -> str:
 	return (getattr(doc, "stock_entry_type", None) or getattr(doc, "purpose", None) or "").strip()
 
