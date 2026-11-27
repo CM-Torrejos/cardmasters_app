@@ -19207,5 +19207,29 @@
   "translatable": 0,
   "unique": 0,
   "width": null
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Subcontracting Order Item",
+  "fetch_from": "item_code.has_batch_no",
+  "fieldname": "custom_has_batch_no",
+  "fieldtype": "Check",
+  "hidden": 1,
+  "insert_after": "item_code",
+  "label": "Has Batch No",
+  "name": "Subcontracting Order Item-custom_has_batch_no",
+  "read_only": 1
+ },
+ {
+  "depends_on": "custom_has_batch_no",
+  "doctype": "Custom Field",
+  "dt": "Subcontracting Order Item",
+  "fieldname": "custom_batch_no",
+  "fieldtype": "Link",
+  "insert_after": "custom_has_batch_no",
+  "label": "Batch No",
+  "link_filters": "[[\"Batch\",\"item\",\"=\",\"eval:doc.item_code\"]]",
+  "name": "Subcontracting Order Item-custom_batch_no",
+  "options": "Batch"
  }
 ]
