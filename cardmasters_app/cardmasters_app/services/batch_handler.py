@@ -41,31 +41,75 @@ def _build_new_batch_name(so_name: str, soi_docname: str) -> str:
 	return name
 
 
-def create_subcontracting_order_batches(doc, method=None):
-	"""Use the persisted order and finished-good row names as the batch identity."""
+def assign_subcontracting_receipt_batches(doc, method=None):
+	"""First inward receipt creates the order-line batch; later receipts reuse it."""
+	if doc.is_return:
+		return
+
 	for row in doc.items:
+		if row.is_scrap_item or not (row.subcontracting_order or row.subcontracting_order_item):
+			continue
 		if not frappe.get_cached_value("Item", row.item_code, "has_batch_no"):
 			continue
 
-		batch_id = _build_new_batch_name(doc.name, row.name)
+		# Serialize partial receipts for the same line, including its first batch creation.
+		order_item = frappe.db.get_value(
+			"Subcontracting Order Item",
+			{"name": row.subcontracting_order_item, "parent": row.subcontracting_order, "docstatus": 1},
+			["item_code", "custom_batch_no"], as_dict=True, for_update=True,
+		)
+		if not order_item or order_item.item_code != row.item_code:
+			frappe.throw(_("Row {0}: The finished good must match its submitted Subcontracting Order item.").format(row.idx))
+
+		batch_id = _build_new_batch_name(row.subcontracting_order, row.subcontracting_order_item)
+		_validate_receipt_batch_allocation(row, batch_id)
 		existing = frappe.db.get_value(
 			"Batch", batch_id, ["item", "custom_subcontracting_order"], as_dict=True, for_update=True
 		)
 		if existing:
-			if existing.item != row.item_code or existing.custom_subcontracting_order != doc.name:
-				frappe.throw(_("Batch {0} already exists for a different item or source.").format(
-					frappe.bold(batch_id)
-				))
+			if existing.item != row.item_code or existing.custom_subcontracting_order != row.subcontracting_order:
+				frappe.throw(_("Batch {0} already exists for a different item or source.").format(frappe.bold(batch_id)))
 		else:
 			frappe.get_doc({
 				"doctype": "Batch",
 				"batch_id": batch_id,
 				"item": row.item_code,
-				"custom_subcontracting_order": doc.name,
+				"custom_subcontracting_order": row.subcontracting_order,
 			}).insert(ignore_permissions=True)
 
-		if row.custom_batch_no != batch_id:
-			row.db_set("custom_batch_no", batch_id, update_modified=False)
+		if not (row.serial_and_batch_bundle or row.rejected_serial_and_batch_bundle):
+			# ERPNext builds the accepted/rejected bundles and posts stock on submission.
+			row.batch_no = batch_id
+			row.use_serial_batch_fields = 1
+
+		if order_item.custom_batch_no != batch_id:
+			frappe.db.set_value("Subcontracting Order Item", row.subcontracting_order_item,
+				"custom_batch_no", batch_id, update_modified=False)
+			frappe.clear_document_cache("Subcontracting Order", row.subcontracting_order)
+
+
+def _validate_receipt_batch_allocation(row, batch_id):
+	if row.batch_no and row.batch_no != batch_id:
+		frappe.throw(_("Row {0}: The batch for this order item is {1}.").format(row.idx, frappe.bold(batch_id)))
+
+	if not (row.serial_and_batch_bundle or row.rejected_serial_and_batch_bundle):
+		return
+	allocations = (
+		(row.qty, row.serial_and_batch_bundle),
+		(row.rejected_qty, row.rejected_serial_and_batch_bundle),
+	)
+	for qty, bundle in allocations:
+		if not qty and not bundle:
+			continue
+		if bundle:
+			batches = frappe.get_all("Serial and Batch Entry", filters={"parent": bundle}, pluck="batch_no")
+			if set(batches) == {batch_id}:
+				continue
+		frappe.throw(
+			_("Row {0}: Use batch {1} for each received quantity or clear the bundles for automatic assignment.").format(
+				row.idx, frappe.bold(batch_id)
+			)
+		)
 
 
 def _get_stock_entry_type(doc) -> str:

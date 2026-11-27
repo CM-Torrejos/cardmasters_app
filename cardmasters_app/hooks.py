@@ -105,10 +105,12 @@ doc_events = {
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
     },
     "Subcontracting Order": {
-        "on_submit": "cardmasters_app.cardmasters_app.services.batch_handler.create_subcontracting_order_batches",
         "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
         "validate": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.validate_item_batches",
+    },
+    "Subcontracting Receipt": {
+        "before_submit": "cardmasters_app.cardmasters_app.services.batch_handler.assign_subcontracting_receipt_batches",
     },
     "Purchase Order": {
         "before_validate": "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
