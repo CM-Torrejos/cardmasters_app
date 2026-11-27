@@ -153,7 +153,7 @@ doc_events = {
     },
     "Stock Entry": {
         "before_validate": [
-            "cardmasters_app.cardmasters_app.services.batch_handler.restore_material_request_batch_on_amendment",
+            "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.apply_material_request_reason_account"
         ],
         "validate": [
@@ -164,6 +164,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.doctype.withdrawal.withdrawal.before_cancel_generated_transfer"
         ],
         "on_submit": [
+            "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_received_date_on_population" # Timestamp batch receive date
         ],
         "on_cancel": [
@@ -174,6 +175,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_no_for_fg_on_manufacture_entry" # Assign WO batch to FG row
         ],
         "before_submit": [
+            "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.validate_and_adjust_fg_completed_qty"
         ]
     },
@@ -283,6 +285,7 @@ doc_events = {
 }
 
 override_whitelisted_methods = {
+    "erpnext.stock.doctype.material_request.material_request.make_stock_entry": "cardmasters_app.cardmasters_app.api.stock_entry_sources.make_request_stock_entry",
     "frappe.model.workflow.apply_workflow": "cardmasters_app.cardmasters_app.services.sales_order_workflow.apply_manual_workflow",
     "erpnext.accounts.doctype.process_statement_of_accounts.process_statement_of_accounts.download_statements": "cardmasters_app.cardmasters_app.services.soa_templates.download_statements",
     "erpnext.accounts.doctype.process_statement_of_accounts.process_statement_of_accounts.send_emails": "cardmasters_app.cardmasters_app.services.soa_templates.send_emails",

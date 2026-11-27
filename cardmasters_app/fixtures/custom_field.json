@@ -19243,5 +19243,58 @@
   "no_copy": 1,
   "options": "Subcontracting Order",
   "read_only": 1
+ },
+ {
+  "depends_on": "eval:doc.custom_subcontracting_receipt",
+  "doctype": "Custom Field",
+  "dt": "Stock Entry Detail",
+  "fieldname": "custom_subcontracting_receipt",
+  "fieldtype": "Link",
+  "insert_after": "material_request_item",
+  "label": "Subcontracting Receipt",
+  "name": "Stock Entry Detail-custom_subcontracting_receipt",
+  "options": "Subcontracting Receipt",
+  "print_hide": 1,
+  "read_only": 1
+ },
+ {
+  "depends_on": "eval:doc.custom_subcontracting_receipt",
+  "doctype": "Custom Field",
+  "dt": "Stock Entry Detail",
+  "fieldname": "custom_subcontracting_receipt_item",
+  "fieldtype": "Link",
+  "hidden": 1,
+  "insert_after": "custom_subcontracting_receipt",
+  "label": "Subcontracting Receipt Item",
+  "name": "Stock Entry Detail-custom_subcontracting_receipt_item",
+  "options": "Subcontracting Receipt Item",
+  "print_hide": 1,
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Stock Entry Detail",
+  "fieldname": "custom_purchase_receipt_item",
+  "fieldtype": "Link",
+  "hidden": 1,
+  "insert_after": "reference_purchase_receipt",
+  "label": "Purchase Receipt Item",
+  "name": "Stock Entry Detail-custom_purchase_receipt_item",
+  "options": "Purchase Receipt Item",
+  "print_hide": 1,
+  "read_only": 1
+ },
+ {
+  "depends_on": "eval:doc.custom_receipt_batch_no",
+  "doctype": "Custom Field",
+  "dt": "Stock Entry Detail",
+  "fieldname": "custom_receipt_batch_no",
+  "fieldtype": "Link",
+  "insert_after": "custom_subcontracting_receipt_item",
+  "label": "Subcontracting Receipt Batch",
+  "name": "Stock Entry Detail-custom_receipt_batch_no",
+  "options": "Batch",
+  "print_hide": 1,
+  "read_only": 1
  }
 ]
