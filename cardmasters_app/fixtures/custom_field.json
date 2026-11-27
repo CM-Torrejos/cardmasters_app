@@ -19296,5 +19296,52 @@
   "options": "Batch",
   "print_hide": 1,
   "read_only": 1
+ },
+ {
+  "default": "0",
+  "doctype": "Custom Field",
+  "dt": "Operation",
+  "fieldname": "is_subcontracting_operation",
+  "fieldtype": "Check",
+  "insert_after": "is_corrective_operation",
+  "label": "Is Subcontracting Operation",
+  "name": "Operation-is_subcontracting_operation"
+ },
+ {
+  "allow_on_submit": 1,
+  "default": "0",
+  "doctype": "Custom Field",
+  "dt": "Work Order Operation",
+  "fieldname": "is_subcontracting_operation",
+  "fieldtype": "Check",
+  "insert_after": "custom_progress",
+  "label": "Is Subcontracting Operation",
+  "name": "Work Order Operation-is_subcontracting_operation"
+ },
+ {
+  "depends_on": "eval:doc.is_subcontracted",
+  "doctype": "Custom Field",
+  "dt": "Purchase Order",
+  "fieldname": "custom_work_order",
+  "fieldtype": "Link",
+  "insert_after": "is_subcontracted",
+  "label": "Work Order",
+  "link_filters": "[[\"Work Order\", \"company\", \"=\", \"eval:doc.company\"], [\"Work Order\", \"docstatus\", \"!=\", 2]]",
+  "name": "Purchase Order-custom_work_order",
+  "options": "Work Order",
+  "search_index": 1
+ },
+ {
+  "allow_on_submit": 1,
+  "doctype": "Custom Field",
+  "dt": "Subcontracting Order",
+  "fieldname": "custom_work_order",
+  "fieldtype": "Link",
+  "insert_after": "purchase_order",
+  "label": "Work Order",
+  "link_filters": "[[\"Work Order\", \"company\", \"=\", \"eval:doc.company\"], [\"Work Order\", \"docstatus\", \"!=\", 2]]",
+  "name": "Subcontracting Order-custom_work_order",
+  "options": "Work Order",
+  "search_index": 1
  }
 ]

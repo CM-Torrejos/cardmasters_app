@@ -192,6 +192,7 @@ frappe.ui.form.on('Work Order', {
                             data: (frm.doc.operations || []).map(row => ({
                                 operation_row_name: row.name,
                                 operation: row.operation,
+                                is_subcontracting_operation: row.is_subcontracting_operation,
                                 workstation_type: row.workstation_type,
                                 workstation: row.workstation,
                                 sequence_id: row.sequence_id,
@@ -225,20 +226,29 @@ frappe.ui.form.on('Work Order', {
 
                                         if (!operation) {
                                             set_workstation(null);
+                                            row.is_subcontracting_operation = 0;
+                                            this.grid_row?.refresh_field('is_subcontracting_operation');
                                             return;
                                         }
 
                                         const r = await frappe.db.get_value(
                                             'Operation',
                                             operation,
-                                            'workstation'
+                                            ['workstation', 'is_subcontracting_operation']
                                         );
 
                                         // Ignore a stale response if the user changed the operation again.
                                         if (row.operation !== operation) return;
 
                                         set_workstation(r.message?.workstation);
+                                        row.is_subcontracting_operation = cint(r.message?.is_subcontracting_operation);
+                                        this.grid_row?.refresh_field('is_subcontracting_operation');
                                     }
+                                },
+                                {
+                                    label: __('Is Subcontracting Operation'),
+                                    fieldname: 'is_subcontracting_operation',
+                                    fieldtype: 'Check'
                                 },
                                 {
                                     label: __('Workstation Type'),
@@ -403,7 +413,7 @@ var add_sourcing_buttons = function(frm) {
 			frappe.new_doc('Purchase Order', { company });
 		}, group);
 		frm.add_custom_button(__('Subcontract'), () => {
-			frappe.new_doc('Purchase Order', { company, is_subcontracted: 1 });
+			frappe.new_doc('Purchase Order', { company, is_subcontracted: 1, custom_work_order: frm.doc.name });
 		}, group);
 	}
 
@@ -566,3 +576,14 @@ var pull_material_request_details = async function (frm) {
         console.error("Error fetching Material Request details:", e);
     }
 };
+
+frappe.ui.form.on('Work Order Operation', {
+	async operation(frm, cdt, cdn) {
+		const row = frappe.get_doc(cdt, cdn);
+		const operation = row.operation;
+		const result = operation && await frappe.db.get_value('Operation', operation, 'is_subcontracting_operation');
+		if (row.operation === operation) {
+			return frappe.model.set_value(cdt, cdn, 'is_subcontracting_operation', cint(result?.message?.is_subcontracting_operation));
+		}
+	},
+});

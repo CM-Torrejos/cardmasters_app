@@ -199,6 +199,12 @@ def update_work_order_operations(doc, operations):
             frappe.throw(_("Operation Time must be greater than 0 in row {0}.").format(index))
 
         row = existing_rows.get(values.operation_row_name) or doc.append("operations", {})
+        if "is_subcontracting_operation" in values:
+            row.is_subcontracting_operation = values.is_subcontracting_operation
+        elif row.operation != values.operation:
+            row.is_subcontracting_operation = frappe.get_cached_value(
+                "Operation", values.operation, "is_subcontracting_operation"
+            )
         for fieldname in EDITABLE_OPERATION_FIELDS:
             row.set(fieldname, values.get(fieldname))
         row.batch_size = flt(row.batch_size) or 1

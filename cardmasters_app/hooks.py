@@ -99,21 +99,38 @@ app_include_css = [
 ]
 
 # Server-side document hooks and handlers
+override_doctype_dashboards = {"Work Order": "cardmasters_app.cardmasters_app.services.subcontracting_progress.work_order_dashboard"}
+
 doc_events = {
     "Batch": {
         "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
     },
     "Subcontracting Order": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+        "on_update": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "on_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "after_delete": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
         "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
         "validate": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.validate_item_batches",
     },
     "Subcontracting Receipt": {
-        "before_submit": "cardmasters_app.cardmasters_app.services.batch_handler.assign_subcontracting_receipt_batches",
+        "before_submit": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+            "cardmasters_app.cardmasters_app.services.batch_handler.assign_subcontracting_receipt_batches",
+        ],
+        "before_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+        "on_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
     },
     "Purchase Order": {
-        "before_validate": "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
+        "before_validate": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+            "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
+        ],
     },
     "Process Statement Of Accounts": {
         "validate": "cardmasters_app.cardmasters_app.services.soa_templates.validate_statement"
@@ -136,6 +153,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.sales_order_state_transition" # Transition SO state to "Begin Production" 
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.start_production_from_operation_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.revert_production_to_not_started",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.complete_operations_on_workflow_transition"
@@ -147,6 +165,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.work_order_workflow_trigger" # Revert workflow status if cancelled
         ],
         "validate": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.validate_so_workflow_state", # Block if parent SO is 'Pending'
             "cardmasters_app.cardmasters_app.services.batch_handler.autofill_work_order_batch_source_fields" # Fill draft batch source fields
         ]
