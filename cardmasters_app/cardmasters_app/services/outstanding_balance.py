@@ -21,9 +21,18 @@ def calculate_outstanding(order):
     if order.is_new():
         return max(0, order.custom_commercial_amount - flt(order.advance_paid))
 
+    return existing_order_outstanding(
+        order.name, order.status, order.custom_commercial_amount, order.advance_paid
+    )
+
+
+def existing_order_outstanding(name, status, commercial_amount, advance_paid):
+    if status == "Closed":
+        return 0
+
     invoice_names = frappe.get_all(
         "Sales Invoice Item",
-        filters={"sales_order": order.name, "docstatus": 1},
+        filters={"sales_order": name, "docstatus": 1},
         pluck="parent",
         distinct=True,
     )
@@ -43,8 +52,8 @@ def calculate_outstanding(order):
         )
         allocated_advances = sum(advances)
 
-    unallocated_advance = max(0, flt(order.advance_paid) - allocated_advances)
-    return max(0, order.custom_commercial_amount - paid_on_invoices - unallocated_advance)
+    unallocated_advance = max(0, flt(advance_paid) - allocated_advances)
+    return max(0, commercial_amount - paid_on_invoices - unallocated_advance)
 
 
 def get_sales_order_outstanding(so_name):
