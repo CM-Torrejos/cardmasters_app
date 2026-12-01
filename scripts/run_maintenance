@@ -9,7 +9,7 @@ case "$launcher" in
         site=ams.localhost
         docker_cmd=(docker)
         ;;
-    run_staging_so_cm_sync)
+    run_staging_so_cm_sync|run_staging_so_production_branch)
         if [[ $# -lt 2 || $1 == -* || $2 == -* || -z $1 || -z $2 ]]; then
             echo "Usage: $0 CONTAINER SITE [--NUMBER] [--preview]" >&2
             exit 2
@@ -49,6 +49,7 @@ done
 case "$job" in
     so_branch_reassignment) script=correct_sales_order_branches ;;
     so_cm_sync) script=sync_sales_orders_credit_memos ;;
+    so_production_branch) script=backfill_so_production_branch ;;
     cm_correction) script=backfill_credit_memo_commercial_amount ;;
     wo_cleanup|wo_transition) script=work_order_maintenance ;;
     *) exit 2 ;;
@@ -56,7 +57,7 @@ esac
 args=()
 if [[ $script == work_order_maintenance ]]; then args+=("$job"); fi
 extension=json
-if [[ $job == so_cm_sync ]]; then extension=jsonl; fi
+if [[ $job == so_cm_sync || $job == so_production_branch ]]; then extension=jsonl; fi
 audit="$site/private/files/${job}-$(date -u +%Y%m%dT%H%M%S%N)-$$.$extension"
 echo "Starting $job on $environment $site (${mode[*]:-preview}). Limit: ${limit[1]:-all}. Report: $bench/sites/$audit"
 exec "${docker_cmd[@]}" exec -w "$bench/sites" "$container" "$bench/env/bin/python" -u \
