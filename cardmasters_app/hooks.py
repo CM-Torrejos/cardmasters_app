@@ -74,6 +74,7 @@ doctype_js = {
 
 # Override core classes for custom calculations and accounting entry injections
 override_doctype_class = {
+    "Sales Order": "cardmasters_app.cardmasters_app.overrides.sales_order.CustomSalesOrder",
     "Scheduled Job Type": "cardmasters_app.cardmasters_app.overrides.scheduled_job_type.CustomScheduledJobType",
     "Workspace": "cardmasters_app.cardmasters_app.overrides.workspace.CustomWorkspace",
     "Work Order": "cardmasters_app.cardmasters_app.overrides.work_order.CustomWorkOrder",
@@ -221,6 +222,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow"
         ],
         "validate": [
+            "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.set_branch_from_creator_employee",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.sync_item_branches_with_header",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_alias_on_facebook_channel",
@@ -250,6 +252,7 @@ doc_events = {
         ],
         "before_update_after_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
+            "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_update_on_submitted_doc" # Sync grant ledger updates retroactively
         ]
     },
@@ -278,6 +281,10 @@ doc_events = {
         "before_submit": [
             "cardmasters_app.cardmasters_app.api.return_processing.enforce_return_master_warehouse" # Server-side enforcement before stock ledger posting
         ]
+    },
+    "Sales Invoice": {
+        "on_submit": "cardmasters_app.cardmasters_app.services.outstanding_balance.update_so_balance_on_invoice",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.outstanding_balance.update_so_balance_on_invoice",
     },
     "Payment Entry": {
         "on_submit": "cardmasters_app.cardmasters_app.services.outstanding_balance.update_so_balance_on_payment", # Recalculate true outstanding
