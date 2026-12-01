@@ -266,7 +266,11 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation"
         ]
     },
+    "Purchase Receipt": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches"
+    },
     "Delivery Note": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
         "validate": [
             "cardmasters_app.cardmasters_app.api.return_processing.enforce_return_master_warehouse", # Receive Sales Returns into Cardmasters return warehouse
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_no_for_delivery_note" # Automatically query and assign matches
