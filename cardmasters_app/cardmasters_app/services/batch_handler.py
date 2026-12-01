@@ -41,6 +41,127 @@ def _build_new_batch_name(so_name: str, soi_docname: str) -> str:
 	return name
 
 
+def procurement_batch(order, detail, item_code, create=False):
+	if not frappe.get_cached_value("Item", item_code, "has_batch_no"):
+		frappe.throw(_("Enable batch tracking on Procurement Service Item {0}.").format(item_code))
+
+	line = frappe.db.get_value(
+		"Sales Order Item", {"parent": order, "name": detail, "docstatus": 1},
+		"item_code", for_update=create,
+	)
+	if line != item_code:
+		frappe.throw(_("Item {0} must match its submitted Sales Order line.").format(item_code))
+
+	batch_id = _build_new_batch_name(order, detail)
+	item = frappe.db.get_value("Batch", batch_id, "item", for_update=create)
+	if item == item_code:
+		return batch_id
+	if item or not create:
+		frappe.throw(_("Expected batch {0} for item {1}.").format(batch_id, item_code))
+
+	frappe.get_doc({
+		"doctype": "Batch", "batch_id": batch_id, "item": item_code,
+		"custom_sales_order": order, "custom_sales_order_item": detail,
+		"custom_identity_source": IDENTITY_SOURCE_SYSTEM,
+	}).insert(ignore_permissions=True)
+	return batch_id
+
+
+def assign_procurement_batches(doc, method=None):
+	if doc.is_return:
+		return
+	receipt = doc.doctype == "Purchase Receipt"
+	for row in doc.items:
+		order = row.sales_order if receipt else row.against_sales_order
+		detail = row.sales_order_item if receipt else row.so_detail
+		if not (order or detail) or not frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
+			continue
+		batch_id = procurement_batch(order, detail, row.item_code, create=receipt)
+		if receipt:
+			_validate_receipt_batch_allocation(row, batch_id)
+		else:
+			if row.batch_no and row.batch_no != batch_id:
+				frappe.throw(_("Row {0} requires batch {1}.").format(row.idx, batch_id))
+			if row.serial_and_batch_bundle:
+				batches = frappe.get_all("Serial and Batch Entry", filters={"parent": row.serial_and_batch_bundle}, pluck="batch_no")
+				if set(batches) != {batch_id}:
+					frappe.throw(_("Row {0} requires batch {1} in its bundle.").format(row.idx, batch_id))
+		if not (row.serial_and_batch_bundle or row.get("rejected_serial_and_batch_bundle")):
+			row.batch_no = batch_id
+			row.use_serial_batch_fields = 1
+
+
+def assign_subcontracting_receipt_batches(doc, method=None):
+	"""First inward receipt creates the order-line batch; later receipts reuse it."""
+	if doc.is_return:
+		return
+
+	for row in doc.items:
+		if row.is_scrap_item or not (row.subcontracting_order or row.subcontracting_order_item):
+			continue
+		if not frappe.get_cached_value("Item", row.item_code, "has_batch_no"):
+			continue
+
+		# Serialize partial receipts for the same line, including its first batch creation.
+		order_item = frappe.db.get_value(
+			"Subcontracting Order Item",
+			{"name": row.subcontracting_order_item, "parent": row.subcontracting_order, "docstatus": 1},
+			["item_code", "custom_batch_no"], as_dict=True, for_update=True,
+		)
+		if not order_item or order_item.item_code != row.item_code:
+			frappe.throw(_("Row {0}: The finished good must match its submitted Subcontracting Order item.").format(row.idx))
+
+		batch_id = _build_new_batch_name(row.subcontracting_order, row.subcontracting_order_item)
+		_validate_receipt_batch_allocation(row, batch_id)
+		existing = frappe.db.get_value(
+			"Batch", batch_id, ["item", "custom_subcontracting_order"], as_dict=True, for_update=True
+		)
+		if existing:
+			if existing.item != row.item_code or existing.custom_subcontracting_order != row.subcontracting_order:
+				frappe.throw(_("Batch {0} already exists for a different item or source.").format(frappe.bold(batch_id)))
+		else:
+			frappe.get_doc({
+				"doctype": "Batch",
+				"batch_id": batch_id,
+				"item": row.item_code,
+				"custom_subcontracting_order": row.subcontracting_order,
+			}).insert(ignore_permissions=True)
+
+		if not (row.serial_and_batch_bundle or row.rejected_serial_and_batch_bundle):
+			# ERPNext builds the accepted/rejected bundles and posts stock on submission.
+			row.batch_no = batch_id
+			row.use_serial_batch_fields = 1
+
+		if order_item.custom_batch_no != batch_id:
+			frappe.db.set_value("Subcontracting Order Item", row.subcontracting_order_item,
+				"custom_batch_no", batch_id, update_modified=False)
+			frappe.clear_document_cache("Subcontracting Order", row.subcontracting_order)
+
+
+def _validate_receipt_batch_allocation(row, batch_id):
+	if row.batch_no and row.batch_no != batch_id:
+		frappe.throw(_("Row {0}: The batch for this order item is {1}.").format(row.idx, frappe.bold(batch_id)))
+
+	if not (row.serial_and_batch_bundle or row.rejected_serial_and_batch_bundle):
+		return
+	allocations = (
+		(row.qty, row.serial_and_batch_bundle),
+		(row.rejected_qty, row.rejected_serial_and_batch_bundle),
+	)
+	for qty, bundle in allocations:
+		if not qty and not bundle:
+			continue
+		if bundle:
+			batches = frappe.get_all("Serial and Batch Entry", filters={"parent": bundle}, pluck="batch_no")
+			if set(batches) == {batch_id}:
+				continue
+		frappe.throw(
+			_("Row {0}: Use batch {1} for each received quantity or clear the bundles for automatic assignment.").format(
+				row.idx, frappe.bold(batch_id)
+			)
+		)
+
+
 def _get_stock_entry_type(doc) -> str:
 	return (getattr(doc, "stock_entry_type", None) or getattr(doc, "purpose", None) or "").strip()
 
@@ -129,15 +250,6 @@ def autofill_work_order_batch_source_fields(doc, method=None):
 
 	This does not create a Batch and intentionally leaves custom_batch blank.
 	"""
-	if doc.get("custom_parent_work_order") and not doc.get("sales_order"):
-		if not doc.get("custom_production_type"):
-			_set_doc_field_if_exists(doc, "custom_production_type", "Make to Stock")
-		_set_doc_field_if_exists(doc, "custom_document", None)
-		_set_doc_field_if_exists(doc, "custom_document_id", None)
-		_set_doc_field_if_exists(doc, "custom_document_item_id", None)
-		_set_doc_field_if_exists(doc, "custom_batch", None)
-		return
-
 	if doc.get("sales_order") and not doc.get("custom_production_type"):
 		_set_doc_field_if_exists(doc, "custom_production_type", "Make to Order")
 
@@ -273,51 +385,6 @@ def resolve_material_request_batch(material_request, material_request_item, item
 
 	batch_name = f"{material_request}_{material_request_item}"
 	return frappe.db.get_value("Batch", batch_name, "name")
-
-
-def restore_material_request_batch_on_amendment(doc, method=None):
-	"""Repeat the request mapper's batch selection after cancellation clears it.
-
-	Run before core validation on both save and submit. Keep explicit selections
-	and warehouse choices; ERPNext validates their availability at the posting date.
-	Never let an unresolved request-linked amendment silently use FIFO.
-	"""
-	if not doc.get("amended_from"):
-		return
-	if doc.docstatus != 0 and doc.get("_action") != "submit":
-		return
-	if _get_stock_entry_type(doc) not in {"Material Issue", "Material Transfer"}:
-		return
-
-	for row in doc.items or []:
-		if not row.get("material_request") or not row.get("item_code"):
-			continue
-		if row.get("batch_no") or row.get("serial_and_batch_bundle"):
-			continue
-		if not frappe.get_cached_value("Item", row.item_code, "has_batch_no"):
-			continue
-
-		request_item = row.get("material_request_item")
-		if not request_item or not frappe.db.exists(
-			"Material Request Item",
-			{"name": request_item, "parent": row.material_request, "item_code": row.item_code},
-		):
-			frappe.throw(
-				_("Row {0}: Select a batch explicitly or restore the matching Material Request Item before saving this amendment.")
-				.format(row.idx),
-				title=_("Batch Selection Required"),
-			)
-
-		batch = resolve_material_request_batch(row.material_request, request_item, row.item_code)
-		if not batch or frappe.db.get_value("Batch", batch, "item") != row.item_code:
-			frappe.throw(
-				_("Row {0}: No matching batch could be resolved for Material Request {1}. Select the intended batch explicitly before saving this amendment.")
-				.format(row.idx, row.material_request),
-				title=_("Batch Selection Required"),
-			)
-
-		row.batch_no = batch
-		row.use_serial_batch_fields = 1
 
 
 def _get_or_create_batch(
@@ -526,7 +593,7 @@ def set_batch_no_for_delivery_note(doc, method):
 
 	for d in doc.items:
 		item_code = d.get("item_code")
-		if not item_code:
+		if not item_code or frappe.get_cached_value("Item", item_code, "custom_procurement_service_item"):
 			continue
 
 		# Check whether the item requires batch tracking

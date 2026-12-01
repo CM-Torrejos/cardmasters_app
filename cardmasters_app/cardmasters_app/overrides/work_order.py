@@ -3,6 +3,13 @@ from erpnext.manufacturing.doctype.work_order.work_order import WorkOrder
 from frappe.utils import cint, flt
 
 class CustomWorkOrder(WorkOrder):
+    def set_work_order_operations(self):
+        super().set_work_order_operations()
+        for row in self.operations:
+            row.is_subcontracting_operation = frappe.get_cached_value(
+                "Operation", row.operation, "is_subcontracting_operation"
+            )
+
     def create_job_card(self):
         if cint(frappe.db.get_single_value("Cardmasters Settings", "disable_job_cards")):
             return

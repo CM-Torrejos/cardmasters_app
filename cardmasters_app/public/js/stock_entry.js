@@ -28,8 +28,11 @@ frappe.ui.form.on('Stock Entry', {
             toggle_batched_field(frm);
         }
 
+        add_source_actions(frm);
         add_repack_actions(frm);
   },
+
+  purpose: add_source_actions,
 
   stock_entry_type: function(frm) {
         toggle_batched_field(frm);
@@ -158,5 +161,41 @@ function toggle_batched_field(frm) {
         return;
     } else {
         frm.set_value('custom_batched', 0);
+    }
+}
+
+function add_source_actions(frm) {
+    const group = __('Get Items From');
+    const sources = [
+        [__('Production Material Request'), 'Material Request', 'from_production_request'],
+        [__('Subcontracting Receipt'), 'Subcontracting Receipt', 'from_subcontracting_receipt'],
+        [__('Purchase Receipt'), 'Purchase Receipt', 'from_purchase_receipt'],
+    ];
+    for (const [label, doctype, method] of sources) {
+        frm.remove_custom_button(label, group);
+        if (frm.doc.docstatus !== 0 || !frappe.model.can_read(doctype) ||
+            (frm.doc.purpose && !['Material Issue', 'Material Transfer'].includes(frm.doc.purpose))) {
+            continue;
+        }
+        frm.add_custom_button(label, () => {
+            const filters = { docstatus: 1, company: frm.doc.company };
+            if (doctype === 'Material Request') {
+                filters.material_request_type = 'Manufacture';
+                filters.status = ['!=', 'Stopped'];
+            } else {
+                filters.is_return = 0;
+            }
+            erpnext.utils.map_current_doc({
+                method: 'cardmasters_app.cardmasters_app.api.stock_entry_sources.' + method,
+                source_doctype: doctype,
+                target: frm,
+                setters: {},
+                date_field: doctype === 'Material Request' ? 'transaction_date' : 'posting_date',
+                get_query_filters: filters,
+                allow_child_item_selection: true,
+                child_fieldname: 'items',
+                child_columns: ['item_code', 'qty', 'warehouse'],
+            });
+        }, group);
     }
 }
