@@ -4,6 +4,8 @@
 import frappe
 from frappe.model.document import Document
 
+from cardmasters_app.cardmasters_app.services.outstanding_balance import refresh_sales_order_amounts
+
 
 class CreditMemo(Document):
 	def validate(self):
@@ -25,3 +27,9 @@ class CreditMemo(Document):
 		
 		if existing_cm:
 			frappe.throw(f"An active Credit Memo (<b>{existing_cm}</b>) already exists for Sales Order <b>{self.sales_order}</b>.")
+
+	def on_submit(self):
+		refresh_sales_order_amounts(self.sales_order)
+
+	def on_cancel(self):
+		refresh_sales_order_amounts(self.sales_order)

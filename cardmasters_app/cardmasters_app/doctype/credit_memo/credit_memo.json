@@ -12,7 +12,9 @@
   "customer",
   "sales_order",
   "reason",
+  "branch",
   "column_break_ibto",
+  "so_date",
   "date",
   "address",
   "address_display",
@@ -158,13 +160,28 @@
   {
    "fieldname": "column_break_olif",
    "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "sales_order.branch",
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "sales_order.transaction_date",
+   "fieldname": "so_date",
+   "fieldtype": "Date",
+   "label": "Sales Order Date",
+   "reqd": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-06-11 15:54:59.708138",
+ "modified": "2026-12-01 13:19:02.862061",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Credit Memo",
