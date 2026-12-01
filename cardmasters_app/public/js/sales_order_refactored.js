@@ -61,6 +61,10 @@
 
 		onload: function(frm) {
 			set_branch_from_current_user_employee(frm);
+
+			if (frm.is_new() && frm.doc.branch) {
+				set_company_address_from_branch(frm);
+			}
 		},
 		
 		refresh: function(frm) {
@@ -133,6 +137,10 @@
 		company: function(frm) {
 			render_customer_total_unpaid(frm);
 			render_customer_sales_order_outstanding(frm);
+
+			if (frm.doc.branch) {
+				setTimeout(() => set_company_address_from_branch(frm), 300);
+			}
 		},
 		
 		// Grant stuff
@@ -149,6 +157,10 @@
 		validate: function(frm) {
 			// If a project is already linked, proceed with save normally
 			validate_project(frm);
+		},
+
+		branch(frm) {
+			set_company_address_from_branch(frm);
 		}
 	});
 
@@ -1084,4 +1096,26 @@
 		
 		return item_amount >= PROJECT_THRESHOLD;
 	}
+
+	function set_company_address_from_branch(frm) {
+		if (frm.doc.docstatus === 1) {
+			return;
+		}
+
+		if (!frm.doc.branch) {
+			frm.set_value("company_address", "");
+			frm.set_value("company_address_display", "");
+			return;
+		}
+
+		frappe.db.get_value("Branch", frm.doc.branch, "custom_address", (r) => {
+			if (r && r.custom_address) {
+				frm.set_value("company_address", r.custom_address);
+			} else {
+				frm.set_value("company_address", "");
+				frm.set_value("company_address_display", "");
+			}
+		});
+	}
+
 })();
