@@ -38,6 +38,10 @@ def make_batched_material_transfer(source_name, target_doc=None):
                 source.name,
                 source.item_code,
             )
+            if not target.batch_no:
+                frappe.throw(_("No matching batch for item {0} on Material Request {1}.").format(
+                    source.item_code, source_parent.name
+                ))
             target.s_warehouse = get_batch_source_warehouse(
                 target.batch_no,
                 target.transfer_qty,

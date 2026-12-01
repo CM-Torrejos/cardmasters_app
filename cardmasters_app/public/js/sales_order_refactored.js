@@ -79,6 +79,15 @@
 				set_update_items_button(frm);
 			}
 			
+			if (frm.doc.docstatus === 1 && frappe.model.can_create('Purchase Receipt')) {
+				frm.add_custom_button(__('Purchase Receipt'), () => {
+					frappe.model.open_mapped_doc({
+						method: 'cardmasters_app.cardmasters_app.api.purchase_receipt.make_procurement_receipt',
+						frm
+					});
+				}, __('Create'));
+			}
+
 			// Set Complaint, Quotation, and Credit Memo
 			if (!frm.is_new() && !invalid_statuses.includes(frm.doc.status)) {
 				if (frappe.model.can_create('Stock Entry')) {

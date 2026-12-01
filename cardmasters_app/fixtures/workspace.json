@@ -20903,14 +20903,14 @@
  {
   "charts": [
    {
-    "chart_name": "Sales Report (Corrected)",
-    "label": "Sales Report",
+    "chart_name": "CM CGY Standard Monthly Sales",
+    "label": "Monthly Sales",
     "parent": "Sales Department",
     "parentfield": "charts",
     "parenttype": "Workspace"
    }
   ],
-  "content": "[{\"id\":\"skQ3FFOoh3\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Sales Report\",\"col\":12}},{\"id\":\"AUyLTPfUA5\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Access</b></span>\",\"col\":12}},{\"id\":\"mHSxd-xEfe\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Sales Order\",\"col\":3}},{\"id\":\"yU2X8rr2zz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Quotation\",\"col\":3}},{\"id\":\"NNoApKScgC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create MR\",\"col\":3}},{\"id\":\"chADzTNGmt\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Calendar\",\"col\":3}},{\"id\":\"0Bd4irD1Sf\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Sales Report\",\"col\":3}},{\"id\":\"1k4mGOmKmG\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Saless Report Itemized\",\"col\":3}},{\"id\":\"xWifzamNL0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip\",\"col\":3}},{\"id\":\"NM2G1CIju8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Finished Goods (In Claiming)\",\"col\":3}},{\"id\":\"MyQueNL9sC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready\",\"col\":3}},{\"id\":\"7pn9sLnIOC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monitoring\",\"col\":3}},{\"id\":\"i6HeNEruJM\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monthly Report\",\"col\":3}},{\"id\":\"ey3vzn4Cgv\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Insights\",\"col\":3}},{\"id\":\"De-q3KbGmp\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready 2.0\",\"col\":3}},{\"id\":\"9wkBlROhxD\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order (Employees)\",\"col\":3}},{\"id\":\"Bfm_F9qeEM\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"VMMh1TMsHI\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"8_-LoKlvPo\",\"type\":\"card\",\"data\":{\"card_name\":\"Customer Data\",\"col\":4}},{\"id\":\"AK06-bvAXA\",\"type\":\"card\",\"data\":{\"card_name\":\"Items and Stock\",\"col\":4}},{\"id\":\"_X6fD5-O-l\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales Tools\",\"col\":4}},{\"id\":\"CmBfejI5ih\",\"type\":\"card\",\"data\":{\"card_name\":\"Relevant Reports & Monitoring\",\"col\":5}}]",
+  "content": "[{\"id\":\"skQ3FFOoh3\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Monthly Sales\",\"col\":12}},{\"id\":\"AUyLTPfUA5\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Access</b></span>\",\"col\":12}},{\"id\":\"mHSxd-xEfe\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Sales Order\",\"col\":3}},{\"id\":\"yU2X8rr2zz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Quotation\",\"col\":3}},{\"id\":\"NNoApKScgC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create MR\",\"col\":3}},{\"id\":\"chADzTNGmt\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Calendar\",\"col\":3}},{\"id\":\"0Bd4irD1Sf\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Sales Report\",\"col\":3}},{\"id\":\"1k4mGOmKmG\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Saless Report Itemized\",\"col\":3}},{\"id\":\"xWifzamNL0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip\",\"col\":3}},{\"id\":\"NM2G1CIju8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Finished Goods (In Claiming)\",\"col\":3}},{\"id\":\"MyQueNL9sC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready\",\"col\":3}},{\"id\":\"7pn9sLnIOC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monitoring\",\"col\":3}},{\"id\":\"i6HeNEruJM\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monthly Report\",\"col\":3}},{\"id\":\"ey3vzn4Cgv\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Insights\",\"col\":3}},{\"id\":\"De-q3KbGmp\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready 2.0\",\"col\":3}},{\"id\":\"9wkBlROhxD\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order (Employees)\",\"col\":3}},{\"id\":\"Bfm_F9qeEM\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"VMMh1TMsHI\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"8_-LoKlvPo\",\"type\":\"card\",\"data\":{\"card_name\":\"Customer Data\",\"col\":4}},{\"id\":\"AK06-bvAXA\",\"type\":\"card\",\"data\":{\"card_name\":\"Items and Stock\",\"col\":4}},{\"id\":\"_X6fD5-O-l\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales Tools\",\"col\":4}},{\"id\":\"CmBfejI5ih\",\"type\":\"card\",\"data\":{\"card_name\":\"Relevant Reports & Monitoring\",\"col\":5}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -21825,7 +21825,7 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:28.442538",
+  "modified": "2026-11-22 18:03:26.685119",
   "module": "Cardmasters App",
   "name": "Sales Department",
   "number_cards": [],
@@ -26100,35 +26100,42 @@
  {
   "charts": [
    {
-    "chart_name": "Sales Report (Corrected Cebu)",
-    "label": "Sales Report Cebu",
+    "chart_name": "CM MKT Standard Monthly Sales Report",
+    "label": "Cardmasters Makati",
     "parent": "Management",
     "parentfield": "charts",
     "parenttype": "Workspace"
    },
    {
-    "chart_name": "Sales Report (Corrected)",
-    "label": "Sales Report Cardmasters CDO",
+    "chart_name": "CM CGY Standard Monthly Sales",
+    "label": "Cardmasters CDO",
     "parent": "Management",
     "parentfield": "charts",
     "parenttype": "Workspace"
    },
    {
-    "chart_name": "Sales Report (Corrected Davao)",
-    "label": "Sales Report (Corrected Davao)",
+    "chart_name": "CM CEB Standard Monthly Sales",
+    "label": "Cardmasters Cebu",
     "parent": "Management",
     "parentfield": "charts",
     "parenttype": "Workspace"
    },
    {
-    "chart_name": "Sales Report AdMasters",
-    "label": "Sales Report AdMasters",
+    "chart_name": "AM CGY Standard Monthly Sales",
+    "label": "Admasters CDO",
+    "parent": "Management",
+    "parentfield": "charts",
+    "parenttype": "Workspace"
+   },
+   {
+    "chart_name": "CM DAV Standard Monthly Sales Report",
+    "label": "Cardmasters Davao",
     "parent": "Management",
     "parentfield": "charts",
     "parenttype": "Workspace"
    }
   ],
-  "content": "[{\"id\":\"Nvxn3Wku2X\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Sales Report Cardmasters CDO\",\"col\":6}},{\"id\":\"95Uw93Sfrl\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Sales Report AdMasters\",\"col\":6}},{\"id\":\"tZhPKfOM__\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Sales Report Cebu\",\"col\":6}},{\"id\":\"KbMh-PVvDn\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Sales Report (Corrected Davao)\",\"col\":6}},{\"id\":\"EZkEQ7Fi5-\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"b10oG6_mSn\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access Reports</span>\",\"col\":12}},{\"id\":\"HFZwoBgJw7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order Master Report\",\"col\":3}},{\"id\":\"Ykl6gl3Xr6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order Item Master Report\",\"col\":3}},{\"id\":\"dTK_s23yjR\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Weekly Sales Monitoring\",\"col\":3}},{\"id\":\"TkIGB0UNtx\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Accounts Receivable Summary\",\"col\":3}},{\"id\":\"2fJpCGjCj-\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"OSghSuAZFB\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales and Receivables (Overview)\",\"col\":4}},{\"id\":\"2flC4HdKse\",\"type\":\"card\",\"data\":{\"card_name\":\"Purchase and Expenses\",\"col\":4}},{\"id\":\"tVTHB69d0a\",\"type\":\"card\",\"data\":{\"card_name\":\"Financials (Work in Progress)\",\"col\":4}}]",
+  "content": "[{\"id\":\"Nvxn3Wku2X\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Cardmasters CDO\",\"col\":6}},{\"id\":\"rbhKVuxrU4\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Cardmasters Makati\",\"col\":6}},{\"id\":\"tZhPKfOM__\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Cardmasters Cebu\",\"col\":6}},{\"id\":\"KbMh-PVvDn\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Cardmasters Davao\",\"col\":6}},{\"id\":\"95Uw93Sfrl\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Admasters CDO\",\"col\":12}},{\"id\":\"EZkEQ7Fi5-\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"b10oG6_mSn\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access Reports</span>\",\"col\":12}},{\"id\":\"HFZwoBgJw7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order Master Report\",\"col\":3}},{\"id\":\"Ykl6gl3Xr6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order Item Master Report\",\"col\":3}},{\"id\":\"dTK_s23yjR\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Weekly Sales Monitoring\",\"col\":3}},{\"id\":\"TkIGB0UNtx\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Accounts Receivable Summary\",\"col\":3}},{\"id\":\"2fJpCGjCj-\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"OSghSuAZFB\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales and Receivables (Overview)\",\"col\":4}},{\"id\":\"2flC4HdKse\",\"type\":\"card\",\"data\":{\"card_name\":\"Purchase and Expenses\",\"col\":4}},{\"id\":\"tVTHB69d0a\",\"type\":\"card\",\"data\":{\"card_name\":\"Financials (Work in Progress)\",\"col\":4}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -26476,7 +26483,7 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:27.471530",
+  "modified": "2026-11-23 09:20:08.275624",
   "module": null,
   "name": "Management",
   "number_cards": [],
@@ -26601,7 +26608,7 @@
     "parenttype": "Workspace"
    }
   ],
-  "content": "[{\"id\":\"lPk0H6EI88\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Office Sales &amp; Artist</span>\",\"col\":12}},{\"id\":\"n7441hh7jl\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales (Pending Tasks)\",\"col\":3}},{\"id\":\"iTSHPbBuvZ\",\"type\":\"card\",\"data\":{\"card_name\":\"Artist (Pending Tasks)\",\"col\":3}},{\"id\":\"8_tVswiwDU\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales (Quick Links)\",\"col\":3}},{\"id\":\"E4HVdijJPJ\",\"type\":\"card\",\"data\":{\"card_name\":\"Artist (Quick Links)\",\"col\":3}},{\"id\":\"SPzIv3eByW\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"YL9r6AT25y\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Production &amp; Inventory</span>\",\"col\":12}},{\"id\":\"T_gh5L7DAi\",\"type\":\"card\",\"data\":{\"card_name\":\"Production (Pending Tasks)\",\"col\":3}},{\"id\":\"3k1F06IPUD\",\"type\":\"card\",\"data\":{\"card_name\":\"Inventory (Pending Tasks)\",\"col\":3}},{\"id\":\"QRWGSjakeB\",\"type\":\"card\",\"data\":{\"card_name\":\"Production (Quick Links)\",\"col\":3}},{\"id\":\"xLF56zx2vL\",\"type\":\"card\",\"data\":{\"card_name\":\"Inventory (Quick Links)\",\"col\":3}},{\"id\":\"DH0qy4-CuL\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Accounting</b></span>\",\"col\":12}},{\"id\":\"na5Is5gAWq\",\"type\":\"card\",\"data\":{\"card_name\":\"Accounting (Pending Tasks)\",\"col\":4}},{\"id\":\"RahCYPAVfM\",\"type\":\"card\",\"data\":{\"card_name\":\"Accounting (Quick Links)\",\"col\":4}},{\"id\":\"N-XRHKNlvB\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Cebu Sales\",\"col\":12}}]",
+  "content": "[{\"id\":\"lPk0H6EI88\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Office Sales &amp; Artist</span>\",\"col\":12}},{\"id\":\"n7441hh7jl\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales (Pending Tasks)\",\"col\":3}},{\"id\":\"iTSHPbBuvZ\",\"type\":\"card\",\"data\":{\"card_name\":\"Artist (Pending Tasks)\",\"col\":3}},{\"id\":\"8_tVswiwDU\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales (Quick Links)\",\"col\":3}},{\"id\":\"E4HVdijJPJ\",\"type\":\"card\",\"data\":{\"card_name\":\"Artist (Quick Links)\",\"col\":3}},{\"id\":\"SPzIv3eByW\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"YL9r6AT25y\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Production &amp; Inventory</span>\",\"col\":12}},{\"id\":\"T_gh5L7DAi\",\"type\":\"card\",\"data\":{\"card_name\":\"Production (Pending Tasks)\",\"col\":3}},{\"id\":\"3k1F06IPUD\",\"type\":\"card\",\"data\":{\"card_name\":\"Inventory (Pending Tasks)\",\"col\":3}},{\"id\":\"QRWGSjakeB\",\"type\":\"card\",\"data\":{\"card_name\":\"Production (Quick Links)\",\"col\":3}},{\"id\":\"xLF56zx2vL\",\"type\":\"card\",\"data\":{\"card_name\":\"Inventory (Quick Links)\",\"col\":3}},{\"id\":\"DH0qy4-CuL\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Accounting</b></span>\",\"col\":12}},{\"id\":\"na5Is5gAWq\",\"type\":\"card\",\"data\":{\"card_name\":\"Accounting (Pending Tasks)\",\"col\":4}},{\"id\":\"RahCYPAVfM\",\"type\":\"card\",\"data\":{\"card_name\":\"Accounting (Quick Links)\",\"col\":4}},{\"id\":\"MjXQAQ-yt8\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Reports</b></span>\",\"col\":12}},{\"id\":\"N-XRHKNlvB\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Cebu Sales\",\"col\":12}},{\"id\":\"HGrTHa-fCc\",\"type\":\"card\",\"data\":{\"card_name\":\"DNR Reports\",\"col\":4}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -27493,9 +27500,51 @@
     "parenttype": "Workspace",
     "report_ref_doctype": null,
     "type": "Link"
+   },
+   {
+    "custom_card_count_color": "Grey",
+    "custom_card_filters": null,
+    "custom_card_show_count": 0,
+    "dependencies": null,
+    "description": null,
+    "hidden": 0,
+    "icon": null,
+    "is_query_report": 0,
+    "label": "DNR Reports",
+    "link_count": 1,
+    "link_to": null,
+    "link_type": "DocType",
+    "onboard": 0,
+    "only_for": null,
+    "parent": "Cebu Hub",
+    "parentfield": "links",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "type": "Card Break"
+   },
+   {
+    "custom_card_count_color": "Grey",
+    "custom_card_filters": null,
+    "custom_card_show_count": 0,
+    "dependencies": null,
+    "description": null,
+    "hidden": 0,
+    "icon": null,
+    "is_query_report": 1,
+    "label": "Employee Damage Points v2",
+    "link_count": 0,
+    "link_to": "Employee Damage Points v2",
+    "link_type": "Report",
+    "onboard": 0,
+    "only_for": null,
+    "parent": "Cebu Hub",
+    "parentfield": "links",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:27.593452",
+  "modified": "2026-11-23 10:17:29.424355",
   "module": null,
   "name": "Cebu Hub",
   "number_cards": [],
@@ -30495,7 +30544,7 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:28.728161",
+  "modified": "2026-11-23 13:16:52.123331",
   "module": "Cardmasters App",
   "name": "CGY Hub",
   "number_cards": [],
@@ -30557,6 +30606,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Office Sales"
+   },
+   {
+    "parent": "CGY Hub",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 WL Heatpress"
    }
   ],
   "sequence_id": 13.0,
@@ -30906,7 +30961,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Printing</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Direct To Film Jobs\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Work Order (All Printing Jobs)\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cut Plot\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"UV Job Card\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"UV Flatbed\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"UV Roll to Roll\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"UV Sticker Printing\", \"col\": 3}}, {\"id\": \"cgy-9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tarpaulin Printing\", \"col\": 3}}, {\"id\": \"cgy-10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sublimation Printing\", \"col\": 3}}, {\"id\": \"cgy-11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Large Format Printing\", \"col\": 3}}, {\"id\": \"cgy-12\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Foil Stamp\", \"col\": 3}}, {\"id\": \"cgy-13\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Small Prints\", \"col\": 3}}, {\"id\": \"cgy-14\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-15\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-16\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-17\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-18\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Printing</span>\",\"col\":12}},{\"id\":\"hKfzGtPBwX\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Prints by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Direct To Film Jobs\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Work Order (All Printing Jobs)\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Cut Plot\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"UV Job Card\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"UV Flatbed\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"UV Roll to Roll\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"UV Sticker Printing\",\"col\":3}},{\"id\":\"cgy-9\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tarpaulin Printing\",\"col\":3}},{\"id\":\"cgy-10\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sublimation Printing\",\"col\":3}},{\"id\":\"cgy-11\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Large Format Printing\",\"col\":3}},{\"id\":\"cgy-12\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Foil Stamp\",\"col\":3}},{\"id\":\"cgy-13\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Small Prints\",\"col\":3}},{\"id\":\"cgy-14\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-15\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-16\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-17\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-18\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -30918,7 +30973,7 @@
   "label": "CGY Printing",
   "links": [
    {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -30927,9 +30982,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "Not Started",
-    "link_count": 11,
+    "link_count": 12,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Printing",
@@ -30940,7 +30995,7 @@
    },
    {
     "custom_card_count_color": "Red",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"Not Started\", false]]",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"Not Started\",false]]",
     "custom_card_show_count": 1,
     "dependencies": null,
     "description": null,
@@ -31170,7 +31225,28 @@
     "type": "Link"
    },
    {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Red",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"UV DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"Not Started\",false]]",
+    "custom_card_show_count": 1,
+    "dependencies": null,
+    "description": null,
+    "hidden": 0,
+    "icon": null,
+    "is_query_report": 0,
+    "label": "UV Direct to Film",
+    "link_count": 0,
+    "link_to": "Work Order",
+    "link_type": "DocType",
+    "onboard": 0,
+    "only_for": null,
+    "parent": "CGY Printing",
+    "parentfield": "links",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "type": "Link"
+   },
+   {
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -31179,9 +31255,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "In Progress",
-    "link_count": 11,
+    "link_count": 12,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Printing",
@@ -31192,7 +31268,7 @@
    },
    {
     "custom_card_count_color": "Yellow",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"In Progress\", false]]",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"In Progress\",false]]",
     "custom_card_show_count": 1,
     "dependencies": null,
     "description": null,
@@ -31422,7 +31498,28 @@
     "type": "Link"
    },
    {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Yellow",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"UV DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"In Progress\",false]]",
+    "custom_card_show_count": 1,
+    "dependencies": null,
+    "description": null,
+    "hidden": 0,
+    "icon": null,
+    "is_query_report": 0,
+    "label": "UV Direct to Film",
+    "link_count": 0,
+    "link_to": "Work Order",
+    "link_type": "DocType",
+    "onboard": 0,
+    "only_for": null,
+    "parent": "CGY Printing",
+    "parentfield": "links",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "type": "Link"
+   },
+   {
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -31431,9 +31528,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "On Hold",
-    "link_count": 11,
+    "link_count": 12,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Printing",
@@ -31444,7 +31541,7 @@
    },
    {
     "custom_card_count_color": "Orange",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"On Hold\", false]]",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"On Hold\",false]]",
     "custom_card_show_count": 1,
     "dependencies": null,
     "description": null,
@@ -31674,7 +31771,28 @@
     "type": "Link"
    },
    {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Orange",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"UV DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"On Hold\",false]]",
+    "custom_card_show_count": 1,
+    "dependencies": null,
+    "description": null,
+    "hidden": 0,
+    "icon": null,
+    "is_query_report": 0,
+    "label": "UV Direct to Film",
+    "link_count": 0,
+    "link_to": "Work Order",
+    "link_type": "DocType",
+    "onboard": 0,
+    "only_for": null,
+    "parent": "CGY Printing",
+    "parentfield": "links",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "type": "Link"
+   },
+   {
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -31683,9 +31801,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "Done",
-    "link_count": 11,
+    "link_count": 12,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Printing",
@@ -31696,7 +31814,7 @@
    },
    {
     "custom_card_count_color": "Green",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"Done\", false]]",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"Done\",false]]",
     "custom_card_show_count": 1,
     "dependencies": null,
     "description": null,
@@ -31924,12 +32042,41 @@
     "parenttype": "Workspace",
     "report_ref_doctype": null,
     "type": "Link"
+   },
+   {
+    "custom_card_count_color": "Green",
+    "custom_card_filters": "[[\"Work Order\",\"docstatus\",\"=\",\"1\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false],[\"Work Order Operation\",\"operation\",\"=\",\"UV DIRECT TO FILM\",false],[\"Work Order Operation\",\"custom_progress\",\"=\",\"Done\",false]]",
+    "custom_card_show_count": 1,
+    "dependencies": null,
+    "description": null,
+    "hidden": 0,
+    "icon": null,
+    "is_query_report": 0,
+    "label": "UV Direct to Film",
+    "link_count": 0,
+    "link_to": "Work Order",
+    "link_type": "DocType",
+    "onboard": 0,
+    "only_for": null,
+    "parent": "CGY Printing",
+    "parentfield": "links",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:28.909691",
+  "modified": "2026-11-24 10:08:11.570349",
   "module": "Cardmasters App",
   "name": "CGY Printing",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Prints by Sales Order",
+    "number_card_name": "Standard CDO Pending Prints SO Count",
+    "parent": "CGY Printing",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -31964,6 +32111,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Printing",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 14.0,
@@ -35126,7 +35279,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Bulua Cutting</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Plasma Cutting Jobs\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-4\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Bulua Cutting</span>\",\"col\":12}},{\"id\":\"rN_zPFp4mB\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Bulua Cutting by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Plasma Cutting Jobs\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-4\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -35306,10 +35459,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:30.009302",
+  "modified": "2026-11-24 10:12:31.949035",
   "module": "Cardmasters App",
   "name": "CGY Bulua Cutting",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Bulua Cutting by Sales Order",
+    "number_card_name": "Standard CDO Pending Bulua Cutting SO Count",
+    "parent": "CGY Bulua Cutting",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -35332,6 +35493,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Bulua Cutting",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 22.0,
@@ -35358,7 +35525,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Packaging and Labels</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"PNL Station\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Ribbon Printing\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-5\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Packaging and Labels</span>\",\"col\":12}},{\"id\":\"VDc-zSjwy2\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Packaging by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"PNL Station\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Ribbon Printing\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-5\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -35622,10 +35789,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.939709",
+  "modified": "2026-11-24 10:12:06.083060",
   "module": "Cardmasters App",
   "name": "CGY Packaging and Labels",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Packaging by Sales Order",
+    "number_card_name": "Standard CDO Pending PNL SO Count",
+    "parent": "CGY Packaging and Labels",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -35697,7 +35872,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Stickering and Assembly</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stickering and Assembly Jobs\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Frames Assembly\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-5\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Stickering and Assembly</span>\",\"col\":12}},{\"id\":\"RJzLnfed2u\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Stickering & Assembly by Sales Order\",\"col\":5}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Stickering and Assembly Jobs\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Frames Assembly\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-5\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -35961,10 +36136,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.869141",
+  "modified": "2026-11-24 10:11:29.847899",
   "module": "Cardmasters App",
   "name": "CGY Stickering and Assembly",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Stickering & Assembly by Sales Order",
+    "number_card_name": "Standard CDO Pending S&A SO Count",
+    "parent": "CGY Stickering and Assembly",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -35987,6 +36170,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Stickering and Assembly",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 20.0,
@@ -36030,7 +36219,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Tailoring</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tailoring Jobs\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-4\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Tailoring</span>\",\"col\":12}},{\"id\":\"5JTJa_XaJ6\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Tailoring by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tailoring Jobs\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-4\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -36210,10 +36399,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.767668",
+  "modified": "2026-11-24 10:10:54.764887",
   "module": "Cardmasters App",
   "name": "CGY Tailoring",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Tailoring by Sales Order",
+    "number_card_name": "Standard CDO Pending Tailoring SO Count",
+    "parent": "CGY Tailoring",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -36236,6 +36433,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Tailoring",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 19.0,
@@ -36262,7 +36465,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Woodshop</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Signage Assembly\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Woodworks\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Installation\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"For Installation\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Woodworks Painting\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Resin\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-9\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-10\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-11\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-12\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Woodshop</span>\",\"col\":12}},{\"id\":\"hEJtM_VA57\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Woodworks by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Signage Assembly\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Woodworks\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"For Installation\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Woodworks Painting\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resin\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-9\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-10\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-11\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-12\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -36778,10 +36981,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.456187",
+  "modified": "2026-11-24 10:09:00.822135",
   "module": "Cardmasters App",
   "name": "CGY Woodshop",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Woodworks by Sales Order",
+    "number_card_name": "Standard CDO Pending Woodshop SO Count",
+    "parent": "CGY Woodshop",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -36804,6 +37015,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Woodshop",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 17.0,
@@ -36915,7 +37132,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Cutting and Engrave</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"JWEI Cutting\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Work Order (All C&E)\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"CNC Cutting\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Formech Operation\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Laser Cutting\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Laser Engraving\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"3D Printing\", \"col\": 3}}, {\"id\": \"cgy-9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Fiber Laser\", \"col\": 3}}, {\"id\": \"cgy-10\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-11\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-12\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-13\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-14\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Cutting and Engrave</span>\",\"col\":12}},{\"id\":\"2y9V-s6X1I\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Cutting by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"JWEI Cutting\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Work Order (All C&E)\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"CNC Cutting\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Formech Operation\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Laser Cutting\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Laser Engraving\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"3D Printing\",\"col\":3}},{\"id\":\"cgy-9\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Fiber Laser\",\"col\":3}},{\"id\":\"cgy-10\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-11\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-12\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-13\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-14\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -37599,10 +37816,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.338224",
+  "modified": "2026-11-24 10:07:56.350147",
   "module": "Cardmasters App",
   "name": "CGY Cutting and Engrave",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Cutting by Sales Order",
+    "number_card_name": "Standard CDO Pending C&E SO Count",
+    "parent": "CGY Cutting and Engrave",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -37625,6 +37850,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Cutting and Engrave",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 16.0,
@@ -37770,7 +38001,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Heatpress</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RISO\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Damages and Returns\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Heatpress Jobs\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Silkscreen\", \"col\": 3}}, {\"id\": \"cgy-6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Direct to Film\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sublimation Printing\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"UV Direct to Film\", \"col\": 3}}, {\"id\": \"cgy-9\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-10\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-11\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-12\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-13\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Heatpress</span>\",\"col\":12}},{\"id\":\"OPx8Orpb9o\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Heatpress by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RISO\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damages and Returns\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Heatpress Jobs\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Silkscreen\",\"col\":3}},{\"id\":\"cgy-6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Direct to Film\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sublimation Printing\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"UV Direct to Film\",\"col\":3}},{\"id\":\"cgy-9\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-10\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-11\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-12\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-13\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -37782,7 +38013,7 @@
   "label": "CGY Heatpress",
   "links": [
    {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -37791,9 +38022,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "Not Started",
-    "link_count": 6,
+    "link_count": 5,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Heatpress",
@@ -37908,28 +38139,7 @@
     "type": "Link"
    },
    {
-    "custom_card_count_color": "Red",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"UV DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"Not Started\", false]]",
-    "custom_card_show_count": 1,
-    "dependencies": null,
-    "description": null,
-    "hidden": 0,
-    "icon": null,
-    "is_query_report": 0,
-    "label": "UV Direct to Film",
-    "link_count": 0,
-    "link_to": "Work Order",
-    "link_type": "DocType",
-    "onboard": 0,
-    "only_for": null,
-    "parent": "CGY Heatpress",
-    "parentfield": "links",
-    "parenttype": "Workspace",
-    "report_ref_doctype": null,
-    "type": "Link"
-   },
-   {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -37938,9 +38148,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "In Progress",
-    "link_count": 6,
+    "link_count": 5,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Heatpress",
@@ -38055,28 +38265,7 @@
     "type": "Link"
    },
    {
-    "custom_card_count_color": "Yellow",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"UV DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"In Progress\", false]]",
-    "custom_card_show_count": 1,
-    "dependencies": null,
-    "description": null,
-    "hidden": 0,
-    "icon": null,
-    "is_query_report": 0,
-    "label": "UV Direct to Film",
-    "link_count": 0,
-    "link_to": "Work Order",
-    "link_type": "DocType",
-    "onboard": 0,
-    "only_for": null,
-    "parent": "CGY Heatpress",
-    "parentfield": "links",
-    "parenttype": "Workspace",
-    "report_ref_doctype": null,
-    "type": "Link"
-   },
-   {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -38085,9 +38274,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "On Hold",
-    "link_count": 6,
+    "link_count": 5,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Heatpress",
@@ -38202,28 +38391,7 @@
     "type": "Link"
    },
    {
-    "custom_card_count_color": "Orange",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"UV DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"On Hold\", false]]",
-    "custom_card_show_count": 1,
-    "dependencies": null,
-    "description": null,
-    "hidden": 0,
-    "icon": null,
-    "is_query_report": 0,
-    "label": "UV Direct to Film",
-    "link_count": 0,
-    "link_to": "Work Order",
-    "link_type": "DocType",
-    "onboard": 0,
-    "only_for": null,
-    "parent": "CGY Heatpress",
-    "parentfield": "links",
-    "parenttype": "Workspace",
-    "report_ref_doctype": null,
-    "type": "Link"
-   },
-   {
-    "custom_card_count_color": null,
+    "custom_card_count_color": "Grey",
     "custom_card_filters": null,
     "custom_card_show_count": 0,
     "dependencies": null,
@@ -38232,9 +38400,9 @@
     "icon": null,
     "is_query_report": 0,
     "label": "Done",
-    "link_count": 6,
+    "link_count": 5,
     "link_to": null,
-    "link_type": null,
+    "link_type": "DocType",
     "onboard": 0,
     "only_for": null,
     "parent": "CGY Heatpress",
@@ -38347,33 +38515,20 @@
     "parenttype": "Workspace",
     "report_ref_doctype": null,
     "type": "Link"
-   },
-   {
-    "custom_card_count_color": "Green",
-    "custom_card_filters": "[[\"Work Order\", \"docstatus\", \"=\", \"1\", false], [\"Work Order\", \"custom_production_branch\", \"=\", \"Cagayan de Oro\", false], [\"Work Order Operation\", \"operation\", \"=\", \"UV DIRECT TO FILM\", false], [\"Work Order Operation\", \"custom_progress\", \"=\", \"Done\", false]]",
-    "custom_card_show_count": 1,
-    "dependencies": null,
-    "description": null,
-    "hidden": 0,
-    "icon": null,
-    "is_query_report": 0,
-    "label": "UV Direct to Film",
-    "link_count": 0,
-    "link_to": "Work Order",
-    "link_type": "DocType",
-    "onboard": 0,
-    "only_for": null,
-    "parent": "CGY Heatpress",
-    "parentfield": "links",
-    "parenttype": "Workspace",
-    "report_ref_doctype": null,
-    "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.175562",
+  "modified": "2026-11-24 10:08:22.883912",
   "module": "Cardmasters App",
   "name": "CGY Heatpress",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Heatpress by Sales Order",
+    "number_card_name": "Standard CDO Pending Heatpress SO Count",
+    "parent": "CGY Heatpress",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -38396,6 +38551,18 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Heatpress",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Workstation Leader"
+   },
+   {
+    "parent": "CGY Heatpress",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 15.0,
@@ -41226,7 +41393,7 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:30.452149",
+  "modified": "2026-11-24 10:52:01.683604",
   "module": "Cardmasters App",
   "name": "Heatpress",
   "number_cards": [],
@@ -41262,6 +41429,23 @@
     "format": null,
     "icon": null,
     "kanban_board": null,
+    "label": "Heatpress Jobs",
+    "link_to": "Work Order",
+    "parent": "Heatpress",
+    "parentfield": "shortcuts",
+    "parenttype": "Workspace",
+    "report_ref_doctype": null,
+    "restrict_to_domain": null,
+    "stats_filter": "[[\"Work Order\",\"status\",\"!=\",\"Completed\",false],[\"Work Order Operation\",\"workstation\",\"=\",\"MAIN - HEATPRESS\",false],[\"Work Order\",\"custom_production_branch\",\"=\",\"Cagayan de Oro\",false]]",
+    "type": "DocType",
+    "url": null
+   },
+   {
+    "color": "Grey",
+    "doc_view": "List",
+    "format": null,
+    "icon": null,
+    "kanban_board": null,
     "label": "RISO",
     "link_to": null,
     "parent": "Heatpress",
@@ -41287,23 +41471,6 @@
     "report_ref_doctype": null,
     "restrict_to_domain": null,
     "stats_filter": "[[\"Damages and Returns\",\"department\",\"=\",\"Heatpress - CM CDO\",false]]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Grey",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "Heatpress Jobs",
-    "link_to": "Work Order",
-    "parent": "Heatpress",
-    "parentfield": "shortcuts",
-    "parenttype": "Workspace",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[[\"Work Order\",\"status\",\"!=\",\"Completed\",false],[\"Work Order Operation\",\"workstation\",\"=\",\"MAIN - HEATPRESS\",false]]",
     "type": "DocType",
     "url": null
    },
@@ -41806,7 +41973,7 @@
  },
  {
   "charts": [],
-  "content": "[{\"id\": \"cgy-0\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">CGY Embroidery</span>\", \"col\": 12}}, {\"id\": \"cgy-1\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"h4\\\">Quick Access</span>\", \"col\": 12}}, {\"id\": \"cgy-2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Embroidery\", \"col\": 3}}, {\"id\": \"cgy-3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Grando\", \"col\": 3}}, {\"id\": \"cgy-4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Artist Card\", \"col\": 3}}, {\"id\": \"cgy-5\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"cgy-6\", \"type\": \"card\", \"data\": {\"card_name\": \"Not Started\", \"col\": 3}}, {\"id\": \"cgy-7\", \"type\": \"card\", \"data\": {\"card_name\": \"In Progress\", \"col\": 3}}, {\"id\": \"cgy-8\", \"type\": \"card\", \"data\": {\"card_name\": \"On Hold\", \"col\": 3}}, {\"id\": \"cgy-9\", \"type\": \"card\", \"data\": {\"card_name\": \"Done\", \"col\": 3}}]",
+  "content": "[{\"id\":\"cgy-0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">CGY Embroidery</span>\",\"col\":12}},{\"id\":\"xMn7j-YNSl\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Unfinished Embroidery by Sales Order\",\"col\":4}},{\"id\":\"cgy-1\",\"type\":\"paragraph\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quick Access</span>\",\"col\":12}},{\"id\":\"cgy-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Embroidery\",\"col\":3}},{\"id\":\"cgy-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Grando\",\"col\":3}},{\"id\":\"cgy-4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Artist Card\",\"col\":3}},{\"id\":\"cgy-5\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"cgy-6\",\"type\":\"card\",\"data\":{\"card_name\":\"Not Started\",\"col\":3}},{\"id\":\"cgy-7\",\"type\":\"card\",\"data\":{\"card_name\":\"In Progress\",\"col\":3}},{\"id\":\"cgy-8\",\"type\":\"card\",\"data\":{\"card_name\":\"On Hold\",\"col\":3}},{\"id\":\"cgy-9\",\"type\":\"card\",\"data\":{\"card_name\":\"Done\",\"col\":3}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -42070,10 +42237,18 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-26 09:00:29.620941",
+  "modified": "2026-11-24 10:09:25.996474",
   "module": "Cardmasters App",
   "name": "CGY Embroidery",
-  "number_cards": [],
+  "number_cards": [
+   {
+    "label": "Unfinished Embroidery by Sales Order",
+    "number_card_name": "Standard CDO Pending Embroidery SO Count",
+    "parent": "CGY Embroidery",
+    "parentfield": "number_cards",
+    "parenttype": "Workspace"
+   }
+  ],
   "parent_page": "CGY Hub",
   "public": 1,
   "quick_lists": [],
@@ -42102,6 +42277,12 @@
     "parentfield": "roles",
     "parenttype": "Workspace",
     "role": "CMv2 Production Coordinator"
+   },
+   {
+    "parent": "CGY Embroidery",
+    "parentfield": "roles",
+    "parenttype": "Workspace",
+    "role": "CMv2 Office Sales"
    }
   ],
   "sequence_id": 18.0,
