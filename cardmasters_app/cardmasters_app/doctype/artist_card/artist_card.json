@@ -16,6 +16,7 @@
   "customer",
   "workflow_state",
   "company",
+  "artists",
   "column_break_eojj",
   "expected_total_time",
   "difficulty",
@@ -216,6 +217,12 @@
    "label": "Material Request",
    "options": "Material Request",
    "search_index": 1
+  },
+  {
+   "fieldname": "artists",
+   "fieldtype": "Table MultiSelect",
+   "label": "Artists",
+   "options": "Multi-Artist"
   }
  ],
  "grid_page_length": 50,
@@ -228,7 +235,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-09-05 15:03:23.514432",
+ "modified": "2026-12-03 14:21:10.614392",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Artist Card",
