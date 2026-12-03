@@ -7,6 +7,9 @@ from frappe.utils.caching import request_cache
 HISTORY_FIELD = "custom_customer_edit_history"
 ELIGIBLE = "Eligible"
 LOCK_MESSAGE = "Customer edit is permanently locked."
+ADDRESS_FIELDS = {"customer_address": "address_display", "shipping_address_name": "shipping_address"}
+CONTACT_FIELDS = ("contact_person", "contact_display", "contact_phone", "contact_mobile", "contact_email")
+CUSTOMER_DETAIL_LINKS = (*ADDRESS_FIELDS, "contact_person")
 
 
 def sync_artist_customer(doc, method=None):
@@ -90,10 +93,17 @@ def record_downstream_document(doc, method=None):
 def customer_edit_status(sales_order: str):
     order = frappe.get_doc("Sales Order", sales_order)
     order.check_permission("read")
-    return {"locked": order.get(HISTORY_FIELD) != ELIGIBLE, "customer": order.customer}
+    return {
+        "locked": order.get(HISTORY_FIELD) != ELIGIBLE,
+        "customer": order.customer,
+        "modified": str(order.modified),
+        "customer_details": {field: order.get(field) for field in CUSTOMER_DETAIL_LINKS},
+    }
 
 
-def correct_customer(name, expected_customer, new_customer):
+def correct_customer(name, expected_customer, new_customer=None, customer_details=None, expected_modified=None):
+    from frappe.contacts.doctype.address.address import render_address
+    from frappe.contacts.doctype.contact.contact import get_contact_details
     from erpnext.accounts.party import get_party_account_currency, get_party_details, validate_party_frozen_disabled
 
     order = frappe.get_doc("Sales Order", name, for_update=True)
@@ -103,33 +113,68 @@ def correct_customer(name, expected_customer, new_customer):
         frappe.throw(_(LOCK_MESSAGE))
     if order.customer != expected_customer:
         frappe.throw(_("The Sales Order customer changed. Reload the order and try again."))
-    if new_customer == order.customer:
-        return
+    if expected_modified and str(order.modified) != expected_modified:
+        frappe.throw(_("The Sales Order changed. Reload the order and try again."))
 
-    details = get_party_details(
-        party=new_customer, company=order.company, doctype=order.doctype,
-        posting_date=order.transaction_date, currency=order.currency,
-    )
-    validate_party_frozen_disabled("Customer", new_customer)
-    fields = {field: details.get(field) for field in (
-        "customer_name", "customer_group", "territory", "customer_address", "address_display",
-        "shipping_address_name", "shipping_address", "contact_person", "contact_display",
-        "contact_phone", "contact_mobile", "contact_email", "language",
-    ) if order.meta.has_field(field)}
-    customer = frappe.get_doc("Customer", new_customer)
-    for field in order.meta.fields:
-        if (field.fetch_from or "").startswith("customer."):
-            fields[field.fieldname] = customer.get(field.fetch_from.split(".", 1)[1])
-    fields.update(customer=new_customer, party_account_currency=get_party_account_currency("Customer", new_customer, order.company))
-    if order.title == order.customer_name:
-        fields["title"] = customer.customer_name
+    customer_details = frappe.parse_json(customer_details) if customer_details else {}
+    if not isinstance(customer_details, dict) or any(
+        key not in CUSTOMER_DETAIL_LINKS or (value is not None and not isinstance(value, str))
+        for key, value in customer_details.items()
+    ):
+        frappe.throw(_("Invalid Sales Order contact or address selection."))
+
+    new_customer = new_customer or order.customer
+    customer_changed = new_customer != order.customer
+    fields = {}
+    if customer_changed:
+        details = get_party_details(
+            party=new_customer, company=order.company, doctype=order.doctype,
+            posting_date=order.transaction_date, currency=order.currency,
+            party_address=customer_details.get("customer_address"),
+            shipping_address=customer_details.get("shipping_address_name"),
+        )
+        validate_party_frozen_disabled("Customer", new_customer)
+        for field in ("customer_name", "customer_group", "territory", "language",
+                      *ADDRESS_FIELDS, *ADDRESS_FIELDS.values(), *CONTACT_FIELDS):
+            if order.meta.has_field(field):
+                fields[field] = details.get(field)
+        customer = frappe.get_doc("Customer", new_customer)
+        for field in order.meta.fields:
+            if (field.fetch_from or "").startswith("customer."):
+                fields[field.fieldname] = customer.get(field.fetch_from.split(".", 1)[1])
+        fields.update(
+            customer=new_customer,
+            party_account_currency=get_party_account_currency("Customer", new_customer, order.company),
+        )
+        if order.title == order.customer_name:
+            fields["title"] = customer.customer_name
+
+    for field, display in ADDRESS_FIELDS.items():
+        if field in customer_details:
+            address = customer_details[field] or None
+            fields[field] = address
+            fields[display] = render_address(address)
+    if "contact_person" in customer_details:
+        contact = customer_details["contact_person"]
+        contact_details = get_contact_details(contact) if contact else {}
+        fields.update({field: contact_details.get(field) for field in CONTACT_FIELDS if order.meta.has_field(field)})
+
+    if not fields:
+        return
     order.update(fields)
     order.check_permission("write")
-    order.validate_proj_cust()
-    order.validate_po()
-    order.validate_currency()
     order.validate_party_address_and_contact()
+    if customer_changed:
+        order.validate_proj_cust()
+        order.validate_po()
+        order.validate_currency()
     frappe.db.set_value("Sales Order", name, fields)
+    if customer_details:
+        labels = ", ".join(_(order.meta.get_label(field)) for field in customer_details)
+        order.add_comment("Info", _("Updated {0} through Update Items.").format(escape_html(labels)))
+    if not customer_changed:
+        return
+
     order.check_credit_limit()
     message = _("Customer changed from {0} to {1} through Update Items.").format(
         escape_html(expected_customer), escape_html(new_customer)

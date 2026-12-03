@@ -408,6 +408,13 @@
 					{ fieldtype: "Text", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
 				];
 				
+				let selected_customer = status.customer;
+				const detail_fields = [
+					["contact_person", __("Contact Person"), "Contact", "frappe.contacts.doctype.contact.contact.contact_query"],
+					["customer_address", __("Billing Address"), "Address", "frappe.contacts.doctype.address.address.address_query"],
+					["shipping_address_name", __("Shipping Address"), "Address", "frappe.contacts.doctype.address.address.address_query"]
+				];
+
 				let dialog = new frappe.ui.Dialog({
 					title: __("Update Items"),
 					size: "extra-large",
@@ -419,8 +426,24 @@
 						}] : [{
 							fieldtype: "Link", fieldname: "new_customer", label: __("Customer"),
 							options: "Customer", default: status.customer, reqd: 1,
-							get_query: () => ({filters: {disabled: 0}})
-						}]),
+							get_query: () => ({filters: {disabled: 0}}),
+							onchange: function () {
+								const customer = this.get_value();
+								if (customer === selected_customer) return;
+								selected_customer = customer;
+								for (const [fieldname] of detail_fields) {
+									dialog.set_value(fieldname, customer === status.customer
+										? status.customer_details[fieldname] : null);
+								}
+							}
+						}, ...detail_fields.map(([fieldname, label, options, query]) => ({
+							fieldtype: "Link", fieldname, label, options,
+							default: status.customer_details[fieldname],
+							get_query: () => ({
+								query,
+								filters: {link_doctype: "Customer", link_name: selected_customer || ""}
+							})
+						}))]),
 						{ fieldname: "trans_items", fieldtype: "Table", label: "Items", cannot_add_rows: cannot_add_row, in_place_edit: false, reqd: 1, data: dialog_data, get_data: () => { return dialog_data; }, fields: fields }
 					],
 					primary_action: function () {
@@ -453,6 +476,18 @@
 							item.price_list_rate = item.rate;
 							return item;
 						});
+						const customer = values.new_customer;
+						const customer_changed = !status.locked && customer && customer !== status.customer;
+						const customer_details = {};
+						if (!status.locked) {
+							for (const [fieldname] of detail_fields) {
+								const value = values[fieldname] || null;
+								const original = customer_changed ? null : status.customer_details[fieldname] || null;
+								if (value !== original) customer_details[fieldname] = value;
+							}
+						}
+						const details_changed = Object.keys(customer_details).length > 0;
+
 						// PHASE 3: Define final execution API (Helper Function)
 						const proceed_with_update = (project_name = null) => {
 							frappe.call({
@@ -465,7 +500,9 @@
 									child_docname: child_docname,
 									new_project_name: project_name,
 									new_customer: customer_changed ? customer : undefined,
-									expected_customer: customer_changed ? status.customer : undefined
+									expected_customer: customer_changed || details_changed ? status.customer : undefined,
+									customer_details: details_changed ? customer_details : undefined,
+									expected_modified: customer_changed || details_changed ? status.modified : undefined
 								},
 								callback: function () {
 									frm.reload_doc();
@@ -512,11 +549,9 @@
 							proceed_with_update();
 						};
 						
-						const customer = this.get_value("new_customer");
-						const customer_changed = !status.locked && customer && customer !== status.customer;
 						if (customer_changed) {
 							frappe.confirm(
-								__("Apply this order’s PO, prices, taxes and payment terms to the selected customer? Billing, shipping and contact details will refresh from the customer record."),
+								__("Apply this order’s PO, prices, taxes and payment terms to the selected customer? Blank billing, shipping and contact fields will use the selected customer’s defaults."),
 								check_project_and_proceed
 							);
 						} else {

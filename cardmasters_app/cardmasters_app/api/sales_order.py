@@ -208,7 +208,11 @@ def create_project_for_sales_order(project_name, branch=None):
 
 
 @frappe.whitelist()
-def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name, child_docname="items", new_project_name=None, new_customer=None, expected_customer=None):
+def update_custom_child_fields(
+    parent_doctype, trans_items, parent_doctype_name, child_docname="items",
+    new_project_name=None, new_customer=None, expected_customer=None,
+    customer_details=None, expected_modified=None,
+):
     from erpnext.controllers.accounts_controller import update_child_qty_rate 
     # BULLETPROOFING: Frappe sometimes parses arrays automatically from the frontend.
     # The standard core function strictly expects a string. We ensure both forms exist.
@@ -219,12 +223,12 @@ def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name,
         data = json.loads(trans_items)
         trans_items_str = trans_items
 
-    if new_customer:
+    if new_customer or customer_details:
         from cardmasters_app.cardmasters_app.services.sales_order_customer import correct_customer
 
         if parent_doctype != "Sales Order" or child_docname != "items" or not expected_customer:
             frappe.throw(_("Invalid Sales Order customer correction."))
-        correct_customer(parent_doctype_name, expected_customer, new_customer)
+        correct_customer(parent_doctype_name, expected_customer, new_customer, customer_details, expected_modified)
 
     # STEP 1: Let standard ERPNext handle all Qty, Rate, Stock, and GL logic safely
     # (Pass the stringified version)
