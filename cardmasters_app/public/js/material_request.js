@@ -134,7 +134,7 @@ function show_material_request_update_details(frm) {
 					get_query: () => ({ filters: { company: frm.doc.company, is_group: 0 } })
 				})),
 				{ fieldname: 'custom_item_specifics', fieldtype: 'Small Text', label: __('Item Specifics'), in_list_view: 1 },
-				{ fieldname: 'custom_particulars', fieldtype: 'Text', label: __('Particulars'), in_list_view: 1 }
+				{ fieldname: 'custom_particulars', fieldtype: 'Text Editor', label: __('Particulars'), in_list_view: 1 }
 			]
 		}],
 		primary_action_label: __('Update'),

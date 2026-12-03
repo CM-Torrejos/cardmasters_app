@@ -99,7 +99,7 @@ test('confirming Material Request discrepancy sends one confirmed retry and relo
 test('Quotation replaces only its own editor and restricts it to writable open submissions', () => {
 	let events;
 	load('quotation.js', { ui: { form: { on(doctype, handlers) {
-		assert.equal(doctype, 'Quotation'); events = handlers;
+		if (doctype === 'Quotation') events = handlers;
 	} } } });
 	for (const [docstatus, status, write, expected] of [
 		[1, 'Open', true, 1], [1, 'Partially Ordered', true, 1],
@@ -172,7 +172,7 @@ test('Quotation writers can remove rows without Cancel or Delete permission', ()
 
 test('Quotation removes Update Items after the legacy controller and preserves custom refresh', async () => {
 	let events, previousCalls = 0;
-	load('quotation.js', { ui: { form: { on(doctype, handlers) { events = handlers; } } } });
+	load('quotation.js', { ui: { form: { on(doctype, handlers) { if (doctype === 'Quotation') events = handlers; } } } });
 	const buttons = new Set(['Update Details']);
 	const frm = {
 		cscript: { async custom_refresh() { previousCalls++; buttons.add('Update Items'); } },
@@ -185,4 +185,16 @@ test('Quotation removes Update Items after the legacy controller and preserves c
 		assert.deepEqual([...buttons], ['Update Details']);
 	}
 	assert.equal(previousCalls, 2);
+});
+
+test('an image-only Quotation particular survives the item template lookup', () => {
+    let itemEvents;
+    const context = load('quotation.js', {
+        ui: { form: { on(doctype, handlers) {
+            if (doctype === 'Quotation Item') itemEvents = handlers;
+        } } },
+        db: { get_value() { assert.fail('Existing screenshot must be preserved'); } }
+    });
+    context.locals = { items: { row: { item_code: 'A', custom_particulars: '<p><img src="/files/proof.png"></p>' } } };
+    itemEvents.item_code({}, 'items', 'row');
 });

@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, nowdate
 
+from cardmasters_app.cardmasters_app.services.particulars import prepare_particulars
+
 
 EDITABLE_OPERATION_FIELDS = (
     "operation",
@@ -305,7 +307,7 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
     else:
         frappe.db.set_value("Work Order", docname, {
             "custom_item_specifics": doc.custom_item_specifics,
-            "custom_particulars": doc.custom_particulars
+            "custom_particulars": prepare_particulars(doc, doc.custom_particulars)
         })
 
     # --- REFRESH & CACHE CLEAR ---
