@@ -177,11 +177,10 @@
             }
 
             // Check if particulars already has content (handles plain text & rich-text HTML)
-            let has_content = row.custom_particulars && 
-                row.custom_particulars.replace(/<[^>]*>/g, '').trim().length > 0;
+            const has_content = value => value && (/<img\b/i.test(value) || value.replace(/<[^>]*>/g, '').trim());
 
             // If particulars is NOT blank, protect existing text and do not overwrite
-            if (has_content) {
+            if (has_content(row.custom_particulars)) {
                 return;
             }
 
@@ -192,7 +191,7 @@
                         ? r.message.custom_particulars_template 
                         : '';
 
-                    if (template) {
+                    if (template && !has_content(row.custom_particulars)) {
                         frappe.model.set_value(cdt, cdn, 'custom_particulars', template);
                     }
                 });
@@ -442,7 +441,7 @@
 					{ fieldtype: "Float", fieldname: "qty", default: 0, read_only: 0, in_list_view: 1, label: __("Qty"), precision: get_precision("qty") },
 					{ fieldtype: "Currency", fieldname: "rate", options: "currency", default: 0, read_only: 0, in_list_view: 1, label: __("Rate"), precision: get_precision("rate") },
 					{ fieldtype: "Small Text", fieldname: "custom_item_specifics", in_list_view: 1, label: __("Item Specifics") },
-					{ fieldtype: "Text", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
+					{ fieldtype: "Text Editor", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
 				];
 				
 				let selected_customer = status.customer;
@@ -924,7 +923,7 @@
 			<div class="so-progress-card__meta">
 				<div class="so-progress-card__row">${__('SO Row #')}: ${safe(item.idx)}</div>
 				<div class="so-progress-card__item">${__('Item Code')}: ${safe(item.item_code)}: ${safe(item.item_name)}</div>
-				<div class="so-progress-card__particulars"><span>${__('Particulars')}:</span> ${safe(item.custom_particulars)}</div>
+				<div class="so-progress-card__particulars"><span>${__('Particulars')}:</span> ${safe(strip_html((item.custom_particulars || '').replace(/<img\b[^>]*>/gi, () => __('[Image]'))))}</div>
 				<div class="so-progress-card__quantity">${__('Quantity')}: ${safe(item.qty)}</div>
 			</div>
 			<div class="so-progress-card__table-wrap">

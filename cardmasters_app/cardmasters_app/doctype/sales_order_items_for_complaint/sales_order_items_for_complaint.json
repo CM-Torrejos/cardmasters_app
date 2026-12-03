@@ -54,7 +54,7 @@
   },
   {
    "fieldname": "particulars",
-   "fieldtype": "Text",
+   "fieldtype": "Text Editor",
    "label": "Particulars"
   },
   {

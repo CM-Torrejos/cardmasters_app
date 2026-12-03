@@ -3,6 +3,8 @@ from frappe import _
 from frappe.model.mapper import get_mapped_doc
 import json
 
+from cardmasters_app.cardmasters_app.services.particulars import prepare_particulars
+
 
 @frappe.whitelist()
 def get_sales_order_procurement_progress(sales_order_name: str):
@@ -358,12 +360,15 @@ def update_custom_child_fields(
     # STEP 3: Save ONLY our custom fields directly to the database
     for row in data:
         if row.get("docname"):
+            item = frappe.get_doc(child_table, row["docname"])
+            if (item.parenttype, item.parent, item.parentfield) != (parent_doctype, parent_doctype_name, child_docname):
+                frappe.throw(_("Item does not belong to this order."))
             frappe.db.set_value(
                 child_table,
                 row.get("docname"),
                 {
                     "custom_item_specifics": row.get("custom_item_specifics"),
-                    "custom_particulars": row.get("custom_particulars")
+                    "custom_particulars": prepare_particulars(item, row.get("custom_particulars", item.custom_particulars))
                 },
                 update_modified=False # Prevents unnecessary validation loops
             )

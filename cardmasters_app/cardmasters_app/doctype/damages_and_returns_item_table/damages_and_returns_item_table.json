@@ -24,7 +24,7 @@
   },
   {
    "fieldname": "item",
-   "fieldtype": "Text",
+   "fieldtype": "Text Editor",
    "in_list_view": 1,
    "label": "Particulars",
    "options": "Item"

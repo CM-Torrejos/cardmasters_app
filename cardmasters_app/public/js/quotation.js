@@ -43,11 +43,10 @@ frappe.ui.form.on('Quotation Item', {
         }
 
         // Check if particulars already has content (handles plain text & rich-text HTML)
-        let has_content = row.custom_particulars && 
-            row.custom_particulars.replace(/<[^>]*>/g, '').trim().length > 0;
+        const has_content = value => value && (/<img\b/i.test(value) || value.replace(/<[^>]*>/g, '').trim());
 
         // If particulars is NOT blank, protect existing text and do not overwrite
-        if (has_content) {
+        if (has_content(row.custom_particulars)) {
             return;
         }
 
@@ -58,7 +57,7 @@ frappe.ui.form.on('Quotation Item', {
                     ? r.message.custom_particulars_template 
                     : '';
 
-                if (template) {
+                if (template && !has_content(row.custom_particulars)) {
                     frappe.model.set_value(cdt, cdn, 'custom_particulars', template);
                 }
             });
@@ -154,7 +153,7 @@ function show_quotation_update_details(frm) {
 					}
 				},
 				{ fieldname: 'conversion_factor', fieldtype: 'Float', label: __('Conversion Factor'), reqd: 1, precision: precision('conversion_factor') },
-				{ fieldname: 'custom_particulars', fieldtype: 'Text', label: __('Particulars'), in_list_view: 1 }
+				{ fieldname: 'custom_particulars', fieldtype: 'Text Editor', label: __('Particulars'), in_list_view: 1 }
 			]
 		}],
 		primary_action_label: __('Update'),

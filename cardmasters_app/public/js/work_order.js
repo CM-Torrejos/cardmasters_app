@@ -178,7 +178,7 @@ frappe.ui.form.on('Work Order', {
                         {
                             label: 'Particulars',
                             fieldname: 'custom_particulars',
-                            fieldtype: 'Small Text',
+                            fieldtype: 'Text Editor',
                             default: frm.doc.custom_particulars
                         },
                         {
