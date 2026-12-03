@@ -5,6 +5,124 @@ import json
 
 
 @frappe.whitelist()
+def get_sales_order_procurement_progress(sales_order_name: str):
+    sales_order = frappe.get_doc("Sales Order", sales_order_name)
+    sales_order.check_permission("read")
+    item_codes = {row.item_code for row in sales_order.items if row.item_code}
+    if not item_codes:
+        return {}
+
+    procurement_items = set(frappe.get_all(
+        "Item",
+        filters={"name": ["in", sorted(item_codes)], "custom_procurement_service_item": 1},
+        pluck="name",
+    ))
+    items_by_row = {row.name: row.item_code for row in sales_order.items if row.item_code in procurement_items}
+    if not items_by_row:
+        return {}
+
+    can_read_orders = frappe.has_permission("Purchase Order", "read")
+    can_read_receipts = frappe.has_permission("Purchase Receipt", "read")
+    progress = {
+        row: {
+            "purchase_orders": [] if can_read_orders else None,
+            "purchase_receipts": [] if can_read_receipts else None,
+        }
+        for row in items_by_row
+    }
+    if not (can_read_orders or can_read_receipts):
+        return progress
+
+    linked_purchase_items = frappe.get_all(
+        "Purchase Order Item",
+        filters={
+            "parenttype": "Purchase Order",
+            "parentfield": "items",
+            "sales_order_item": ["in", list(items_by_row)],
+        },
+        fields=["name", "parent", "sales_order", "sales_order_item", "item_code", "qty", "uom", "schedule_date"],
+        order_by="parent asc, idx asc",
+    )
+    purchase_items = {
+        row.name: row for row in linked_purchase_items
+        if row.item_code == items_by_row[row.sales_order_item]
+        and (not row.sales_order or row.sales_order == sales_order.name)
+    }
+    purchase_orders = (
+        _get_readable_procurement_documents("Purchase Order", purchase_items.values())
+        if can_read_orders else {}
+    )
+    orders_by_item = {}
+    for row in purchase_items.values():
+        order = purchase_orders.get(row.parent)
+        if not order:
+            continue
+        entry = {
+            **order,
+            "qty": row.qty,
+            "uom": row.uom,
+            "schedule_date": row.schedule_date,
+            "receipts": [],
+        }
+        orders_by_item[row.name] = entry
+        progress[row.sales_order_item]["purchase_orders"].append(entry)
+
+    if not can_read_receipts:
+        return progress
+
+    receipt_links = [["sales_order_item", "in", list(items_by_row)]]
+    if purchase_items:
+        receipt_links.append(["purchase_order_item", "in", list(purchase_items)])
+    receipt_items = frappe.get_all(
+        "Purchase Receipt Item",
+        filters={"parenttype": "Purchase Receipt", "parentfield": "items"},
+        or_filters=receipt_links,
+        fields=[
+            "parent", "sales_order", "sales_order_item", "purchase_order", "purchase_order_item",
+            "item_code", "qty", "uom",
+        ],
+        order_by="parent asc, idx asc",
+    )
+    receipts = _get_readable_procurement_documents("Purchase Receipt", receipt_items, "posting_date")
+    for row in receipt_items:
+        receipt = receipts.get(row.parent)
+        purchase_item = purchase_items.get(row.purchase_order_item)
+        sales_item = row.sales_order_item or (purchase_item.sales_order_item if purchase_item else None)
+        if (
+            not receipt
+            or sales_item not in items_by_row
+            or items_by_row.get(sales_item) != row.item_code
+            or (row.sales_order and row.sales_order != sales_order.name)
+        ):
+            continue
+
+        entry = {**receipt, "qty": row.qty, "uom": row.uom}
+        order = orders_by_item.get(row.purchase_order_item)
+        if order and purchase_item.sales_order_item == sales_item:
+            order["receipts"].append(entry)
+        else:
+            entry["is_direct"] = not (row.purchase_order or row.purchase_order_item)
+            progress[sales_item]["purchase_receipts"].append(entry)
+
+    return progress
+
+
+def _get_readable_procurement_documents(doctype, item_rows, *extra_fields):
+    names = sorted({row.parent for row in item_rows})
+    if not names:
+        return {}
+    return {
+        doc.name: doc for doc in frappe.get_list(
+            doctype,
+            filters={"name": ["in", names], "docstatus": ["!=", 2]},
+            fields=["name", "supplier_name", "status", *extra_fields],
+            limit_page_length=0,
+        )
+        if frappe.has_permission(doctype, "read", doc=doc.name)
+    }
+
+
+@frappe.whitelist()
 def get_sales_order_batch_transit(sales_order_name):
     """Return FG transit and consignment balances without allocating shared stock to WOs.
 
