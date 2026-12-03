@@ -1,3 +1,4 @@
+from datetime import date, datetime
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -22,7 +23,11 @@ class TestWorkOrderOperations(TestCase):
 
     @patch.object(report, "_", side_effect=lambda value: value)
     def test_independent_lists_keep_repeated_operations_and_exact_progress(self, translate):
-        orders = [{"name": "WO-1", "sales_order": "SO-1"}, {"name": "WO-2"}]
+        orders = [
+            {"name": "WO-1", "sales_order": "SO-1", "qty": 2.5,
+             "custom_deadline": datetime(2026, 12, 3, 15, 30)},
+            {"name": "WO-2", "qty": 0},
+        ]
         operations = [
             {"parent": "WO-1", "operation": "Print", "custom_progress": "On Hold"},
             {"parent": "WO-1", "operation": "Print", "custom_progress": "Done"},
@@ -31,7 +36,13 @@ class TestWorkOrderOperations(TestCase):
             {"parent": "UNAUTHORIZED", "operation": "Other", "custom_progress": "Done"},
         ]
         columns, rows = report.build_result(orders, operations)
-        self.assertEqual(len(columns), 12)  # Five visible and one hidden per group.
+        self.assertEqual(len(columns), 16)  # Seven visible and one hidden per group.
+        self.assertEqual([col["label"] for col in columns[:2]], ["Deadline Date", "Quantity"])
+        self.assertIsNone(rows[0]["operation_0_deadline"])
+        self.assertEqual(rows[0]["operation_0_qty"], 0)
+        for row in rows[:2]:
+            self.assertEqual(row["operation_1_deadline"], date(2026, 12, 3))
+            self.assertEqual(row["operation_1_qty"], 2.5)
         self.assertEqual(len(rows), 3)
         self.assertEqual(columns[0]["operation_group"], "Cut")
         self.assertEqual(rows[0]["operation_0_work_order"], "WO-2")
