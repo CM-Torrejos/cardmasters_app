@@ -328,3 +328,89 @@ def get_customer_dashboard_balance(customer, company):
     # ERPNext returns None when the user cannot read the party's invoice DocType.
     dashboard_info = get_dashboard_info("Customer", customer, customer_doc.loyalty_program) or []
     return next((info for info in dashboard_info if info.get("company") == company), None)
+
+
+@frappe.whitelist()
+def get_deadline_sync_preview(sales_order: str):
+    return _deadline_sync_preview(sales_order)
+
+
+@frappe.whitelist(methods=["POST"])
+def sync_deadlines(sales_order: str, preview: str | dict):
+    from frappe.utils import escape_html
+
+    current = _deadline_sync_preview(sales_order, for_update=True)
+    if frappe.parse_json(preview) != current:
+        frappe.throw(_("The delivery date or linked deadlines changed. Open Sync Deadlines again."))
+
+    for row in current["documents"]:
+        field = "deadline" if row["doctype"] == "Artist Card" else "custom_deadline"
+        frappe.db.set_value(row["doctype"], row["name"], field, row["new_deadline"])
+        frappe.get_doc(row["doctype"], row["name"]).add_comment(
+            "Info",
+            _("Deadline synced from Sales Order {0} to {1}.").format(
+                escape_html(sales_order), row["new_deadline"]
+            ),
+        )
+
+    return len(current["documents"])
+
+
+def _deadline_sync_preview(sales_order, for_update=False):
+    from datetime import datetime, time
+
+    from frappe.utils import get_datetime, getdate
+
+    order = frappe.get_doc("Sales Order", sales_order, for_update=for_update)
+    order.check_permission("write")
+    if order.docstatus == 2 or not order.delivery_date:
+        frappe.throw(_("Sync Deadlines requires an active Sales Order with a Delivery Date."))
+
+    delivery_date = getdate(order.delivery_date)
+    cards = frappe.db.get_values(
+        "Artist Card", {"sales_order": order.name, "docstatus": ["<", 2]},
+        ["name", "deadline"], as_dict=True, order_by="name", for_update=for_update,
+    )
+    work_order = frappe.qb.DocType("Work Order")
+    links = (work_order.sales_order == order.name) | (
+        (work_order.custom_document_id == order.name)
+        & ((work_order.custom_document == "Sales Order") | work_order.custom_document.isnull()
+           | (work_order.custom_document == ""))
+    )
+    if order.items:
+        item_names = [item.name for item in order.items]
+        links |= work_order.sales_order_item.isin(item_names) | (
+            (work_order.custom_document == "Sales Order") & work_order.custom_document_item_id.isin(item_names)
+        )
+    if cards:
+        links |= work_order.custom_artist_card.isin([card.name for card in cards])
+    request_items = frappe.get_all("Material Request Item", filters={"sales_order": order.name}, pluck="name")
+    if request_items:
+        links |= work_order.material_request_item.isin(request_items) | (
+            (work_order.custom_document == "Material Request")
+            & work_order.custom_document_item_id.isin(request_items)
+        )
+    query = (
+        frappe.qb.from_(work_order)
+        .select(work_order.name, work_order.custom_deadline.as_("deadline"))
+        .where((work_order.docstatus < 2) & links)
+        .orderby(work_order.name)
+    )
+    work_orders = (query.for_update() if for_update else query).run(as_dict=True)
+
+    documents = []
+    for doctype, rows in (("Artist Card", cards), ("Work Order", work_orders)):
+        for row in rows:
+            if row.deadline and getdate(row.deadline) == delivery_date:
+                continue
+            frappe.get_doc(doctype, row.name).check_permission("write")
+            deadline = delivery_date
+            if doctype == "Work Order":
+                deadline = datetime.combine(delivery_date, get_datetime(row.deadline).time() if row.deadline else time())
+            documents.append({
+                "doctype": doctype,
+                "name": row.name,
+                "old_deadline": str(row.deadline) if row.deadline else None,
+                "new_deadline": str(deadline),
+            })
+    return {"delivery_date": str(delivery_date), "documents": documents}

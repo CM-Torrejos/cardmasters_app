@@ -81,6 +81,9 @@
 			// Set Update Items Button
 			if (frappe.model.can_write("Sales Order")) {
 				set_update_items_button(frm);
+				if (!frm.is_new() && frm.doc.docstatus !== 2) {
+					frm.add_custom_button(__("Sync Deadlines"), () => sync_deadlines(frm), __("Actions"));
+				}
 			}
 			
 			if (frm.doc.docstatus === 1 && frappe.model.can_create('Purchase Receipt')) {
@@ -256,6 +259,40 @@
 		}
 	}
 	
+	async function sync_deadlines(frm) {
+		if (frm.is_dirty()) {
+			frappe.msgprint(__("Save the Sales Order before syncing deadlines."));
+			return;
+		}
+
+		const sales_order = frm.doc.name;
+		const api = "cardmasters_app.cardmasters_app.api.sales_order";
+		const preview = await frappe.xcall(`${api}.get_deadline_sync_preview`, {sales_order});
+		if (!preview.documents.length) {
+			frappe.msgprint(__("No linked Artist Card or Work Order deadlines need updating."));
+			return;
+		}
+
+		const escape = frappe.utils.escape_html;
+		const date = frappe.datetime.str_to_user(preview.delivery_date);
+		const documents = preview.documents.map(({doctype, name, old_deadline}) => {
+			const old_date = old_deadline ? frappe.datetime.str_to_user(old_deadline.slice(0, 10)) : __("No deadline");
+			return `<li>${escape(__(doctype))} ${escape(name)} (${escape(old_date)})</li>`;
+		}).join("");
+		const message = `<p>${__("Are you sure you want to set the deadline to {0} for these documents?", [escape(date)])}</p>
+			<ul style="max-height: 16rem; overflow-y: auto;">${documents}</ul>`;
+
+		frappe.confirm(message, async () => {
+			const {message: count} = await frappe.call({
+				method: `${api}.sync_deadlines`,
+				args: {sales_order, preview: JSON.stringify(preview)},
+				freeze: true,
+				freeze_message: __("Syncing deadlines...")
+			});
+			frappe.show_alert({message: __("Updated deadlines on {0} document(s).", [count]), indicator: "green"});
+		});
+	}
+
 	function set_update_items_button(frm) {
 		
 		let settings = frappe.boot.cardmasters_settings;
