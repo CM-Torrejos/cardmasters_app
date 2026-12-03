@@ -87,6 +87,7 @@ app_include_js = [
     "/assets/cardmasters_app/js/notification_badge.js",
     "/assets/cardmasters_app/js/soa_preview.js",
     "/assets/cardmasters_app/js/utils.js",
+    "/assets/cardmasters_app/js/workflow_cancel_confirmation.js",
     "/assets/cardmasters_app/js/workspace_filter_routes.js", # Preserve filter DocTypes in workspace links
     "/assets/cardmasters_app/js/workspace_card_filters.js",
     "/assets/cardmasters_app/js/address_contact_quick_entry_patch.js", # Address patching
@@ -103,6 +104,10 @@ app_include_css = [
 override_doctype_dashboards = {"Work Order": "cardmasters_app.cardmasters_app.services.subcontracting_progress.work_order_dashboard"}
 
 doc_events = {
+    "*": {
+        "on_change": "cardmasters_app.cardmasters_app.services.sales_order_customer.record_downstream_document",
+        "on_trash": "cardmasters_app.cardmasters_app.services.sales_order_customer.record_downstream_document",
+    },
     "Batch": {
         "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
@@ -200,6 +205,8 @@ doc_events = {
         ]
     },
     "Artist Card": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
         "before_save": [
             "cardmasters_app.cardmasters_app.event_handlers.artist_card.calculate_time_difference" # Time evaluation calculation
         ],
@@ -232,6 +239,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
         "after_insert": "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging", # Condition-based auto-tagging
+        "on_update": "cardmasters_app.cardmasters_app.services.sales_order_workflow.complete_production_without_work_orders",
         'on_update_after_submit': [
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields

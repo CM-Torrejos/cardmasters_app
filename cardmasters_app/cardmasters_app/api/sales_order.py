@@ -5,6 +5,124 @@ import json
 
 
 @frappe.whitelist()
+def get_sales_order_procurement_progress(sales_order_name: str):
+    sales_order = frappe.get_doc("Sales Order", sales_order_name)
+    sales_order.check_permission("read")
+    item_codes = {row.item_code for row in sales_order.items if row.item_code}
+    if not item_codes:
+        return {}
+
+    procurement_items = set(frappe.get_all(
+        "Item",
+        filters={"name": ["in", sorted(item_codes)], "custom_procurement_service_item": 1},
+        pluck="name",
+    ))
+    items_by_row = {row.name: row.item_code for row in sales_order.items if row.item_code in procurement_items}
+    if not items_by_row:
+        return {}
+
+    can_read_orders = frappe.has_permission("Purchase Order", "read")
+    can_read_receipts = frappe.has_permission("Purchase Receipt", "read")
+    progress = {
+        row: {
+            "purchase_orders": [] if can_read_orders else None,
+            "purchase_receipts": [] if can_read_receipts else None,
+        }
+        for row in items_by_row
+    }
+    if not (can_read_orders or can_read_receipts):
+        return progress
+
+    linked_purchase_items = frappe.get_all(
+        "Purchase Order Item",
+        filters={
+            "parenttype": "Purchase Order",
+            "parentfield": "items",
+            "sales_order_item": ["in", list(items_by_row)],
+        },
+        fields=["name", "parent", "sales_order", "sales_order_item", "item_code", "qty", "uom", "schedule_date"],
+        order_by="parent asc, idx asc",
+    )
+    purchase_items = {
+        row.name: row for row in linked_purchase_items
+        if row.item_code == items_by_row[row.sales_order_item]
+        and (not row.sales_order or row.sales_order == sales_order.name)
+    }
+    purchase_orders = (
+        _get_readable_procurement_documents("Purchase Order", purchase_items.values())
+        if can_read_orders else {}
+    )
+    orders_by_item = {}
+    for row in purchase_items.values():
+        order = purchase_orders.get(row.parent)
+        if not order:
+            continue
+        entry = {
+            **order,
+            "qty": row.qty,
+            "uom": row.uom,
+            "schedule_date": row.schedule_date,
+            "receipts": [],
+        }
+        orders_by_item[row.name] = entry
+        progress[row.sales_order_item]["purchase_orders"].append(entry)
+
+    if not can_read_receipts:
+        return progress
+
+    receipt_links = [["sales_order_item", "in", list(items_by_row)]]
+    if purchase_items:
+        receipt_links.append(["purchase_order_item", "in", list(purchase_items)])
+    receipt_items = frappe.get_all(
+        "Purchase Receipt Item",
+        filters={"parenttype": "Purchase Receipt", "parentfield": "items"},
+        or_filters=receipt_links,
+        fields=[
+            "parent", "sales_order", "sales_order_item", "purchase_order", "purchase_order_item",
+            "item_code", "qty", "uom",
+        ],
+        order_by="parent asc, idx asc",
+    )
+    receipts = _get_readable_procurement_documents("Purchase Receipt", receipt_items, "posting_date")
+    for row in receipt_items:
+        receipt = receipts.get(row.parent)
+        purchase_item = purchase_items.get(row.purchase_order_item)
+        sales_item = row.sales_order_item or (purchase_item.sales_order_item if purchase_item else None)
+        if (
+            not receipt
+            or sales_item not in items_by_row
+            or items_by_row.get(sales_item) != row.item_code
+            or (row.sales_order and row.sales_order != sales_order.name)
+        ):
+            continue
+
+        entry = {**receipt, "qty": row.qty, "uom": row.uom}
+        order = orders_by_item.get(row.purchase_order_item)
+        if order and purchase_item.sales_order_item == sales_item:
+            order["receipts"].append(entry)
+        else:
+            entry["is_direct"] = not (row.purchase_order or row.purchase_order_item)
+            progress[sales_item]["purchase_receipts"].append(entry)
+
+    return progress
+
+
+def _get_readable_procurement_documents(doctype, item_rows, *extra_fields):
+    names = sorted({row.parent for row in item_rows})
+    if not names:
+        return {}
+    return {
+        doc.name: doc for doc in frappe.get_list(
+            doctype,
+            filters={"name": ["in", names], "docstatus": ["!=", 2]},
+            fields=["name", "supplier_name", "status", *extra_fields],
+            limit_page_length=0,
+        )
+        if frappe.has_permission(doctype, "read", doc=doc.name)
+    }
+
+
+@frappe.whitelist()
 def get_sales_order_batch_transit(sales_order_name):
     """Return FG transit and consignment balances without allocating shared stock to WOs.
 
@@ -208,7 +326,11 @@ def create_project_for_sales_order(project_name, branch=None):
 
 
 @frappe.whitelist()
-def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name, child_docname="items", new_project_name=None):
+def update_custom_child_fields(
+    parent_doctype, trans_items, parent_doctype_name, child_docname="items",
+    new_project_name=None, new_customer=None, expected_customer=None,
+    customer_details=None, expected_modified=None,
+):
     from erpnext.controllers.accounts_controller import update_child_qty_rate 
     # BULLETPROOFING: Frappe sometimes parses arrays automatically from the frontend.
     # The standard core function strictly expects a string. We ensure both forms exist.
@@ -218,6 +340,13 @@ def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name,
     else:
         data = json.loads(trans_items)
         trans_items_str = trans_items
+
+    if new_customer or customer_details:
+        from cardmasters_app.cardmasters_app.services.sales_order_customer import correct_customer
+
+        if parent_doctype != "Sales Order" or child_docname != "items" or not expected_customer:
+            frappe.throw(_("Invalid Sales Order customer correction."))
+        correct_customer(parent_doctype_name, expected_customer, new_customer, customer_details, expected_modified)
 
     # STEP 1: Let standard ERPNext handle all Qty, Rate, Stock, and GL logic safely
     # (Pass the stringified version)
@@ -239,13 +368,9 @@ def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name,
                 update_modified=False # Prevents unnecessary validation loops
             )
             
-    # STEP 4: Forcefully bypass submission locks to link the newly created project
+    # Keep the project link in the same transaction as the item and customer edits.
     if new_project_name and parent_doctype == "Sales Order":
-        frappe.db.sql("""
-            UPDATE `tabSales Order` 
-            SET project = %s 
-            WHERE name = %s
-        """, (new_project_name, parent_doctype_name), auto_commit=1)
+        frappe.db.set_value("Sales Order", parent_doctype_name, "project", new_project_name)
     
     # STEP 5: Update the parent document's timestamp so the UI knows it was refreshed
     frappe.db.set_value(parent_doctype, parent_doctype_name, "modified", frappe.utils.now())
@@ -321,3 +446,89 @@ def get_customer_dashboard_balance(customer, company):
     # ERPNext returns None when the user cannot read the party's invoice DocType.
     dashboard_info = get_dashboard_info("Customer", customer, customer_doc.loyalty_program) or []
     return next((info for info in dashboard_info if info.get("company") == company), None)
+
+
+@frappe.whitelist()
+def get_deadline_sync_preview(sales_order: str):
+    return _deadline_sync_preview(sales_order)
+
+
+@frappe.whitelist(methods=["POST"])
+def sync_deadlines(sales_order: str, preview: str | dict):
+    from frappe.utils import escape_html
+
+    current = _deadline_sync_preview(sales_order, for_update=True)
+    if frappe.parse_json(preview) != current:
+        frappe.throw(_("The delivery date or linked deadlines changed. Open Sync Deadlines again."))
+
+    for row in current["documents"]:
+        field = "deadline" if row["doctype"] == "Artist Card" else "custom_deadline"
+        frappe.db.set_value(row["doctype"], row["name"], field, row["new_deadline"])
+        frappe.get_doc(row["doctype"], row["name"]).add_comment(
+            "Info",
+            _("Deadline synced from Sales Order {0} to {1}.").format(
+                escape_html(sales_order), row["new_deadline"]
+            ),
+        )
+
+    return len(current["documents"])
+
+
+def _deadline_sync_preview(sales_order, for_update=False):
+    from datetime import datetime, time
+
+    from frappe.utils import get_datetime, getdate
+
+    order = frappe.get_doc("Sales Order", sales_order, for_update=for_update)
+    order.check_permission("write")
+    if order.docstatus == 2 or not order.delivery_date:
+        frappe.throw(_("Sync Deadlines requires an active Sales Order with a Delivery Date."))
+
+    delivery_date = getdate(order.delivery_date)
+    cards = frappe.db.get_values(
+        "Artist Card", {"sales_order": order.name, "docstatus": ["<", 2]},
+        ["name", "deadline"], as_dict=True, order_by="name", for_update=for_update,
+    )
+    work_order = frappe.qb.DocType("Work Order")
+    links = (work_order.sales_order == order.name) | (
+        (work_order.custom_document_id == order.name)
+        & ((work_order.custom_document == "Sales Order") | work_order.custom_document.isnull()
+           | (work_order.custom_document == ""))
+    )
+    if order.items:
+        item_names = [item.name for item in order.items]
+        links |= work_order.sales_order_item.isin(item_names) | (
+            (work_order.custom_document == "Sales Order") & work_order.custom_document_item_id.isin(item_names)
+        )
+    if cards:
+        links |= work_order.custom_artist_card.isin([card.name for card in cards])
+    request_items = frappe.get_all("Material Request Item", filters={"sales_order": order.name}, pluck="name")
+    if request_items:
+        links |= work_order.material_request_item.isin(request_items) | (
+            (work_order.custom_document == "Material Request")
+            & work_order.custom_document_item_id.isin(request_items)
+        )
+    query = (
+        frappe.qb.from_(work_order)
+        .select(work_order.name, work_order.custom_deadline.as_("deadline"))
+        .where((work_order.docstatus < 2) & links)
+        .orderby(work_order.name)
+    )
+    work_orders = (query.for_update() if for_update else query).run(as_dict=True)
+
+    documents = []
+    for doctype, rows in (("Artist Card", cards), ("Work Order", work_orders)):
+        for row in rows:
+            if row.deadline and getdate(row.deadline) == delivery_date:
+                continue
+            frappe.get_doc(doctype, row.name).check_permission("write")
+            deadline = delivery_date
+            if doctype == "Work Order":
+                deadline = datetime.combine(delivery_date, get_datetime(row.deadline).time() if row.deadline else time())
+            documents.append({
+                "doctype": doctype,
+                "name": row.name,
+                "old_deadline": str(row.deadline) if row.deadline else None,
+                "new_deadline": str(deadline),
+            })
+    return {"delivery_date": str(delivery_date), "documents": documents}

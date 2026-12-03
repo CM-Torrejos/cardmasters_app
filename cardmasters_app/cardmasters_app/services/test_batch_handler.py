@@ -1,7 +1,9 @@
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from cardmasters_app.cardmasters_app.services.batch_handler import (
+	assign_procurement_batches,
 	resolve_material_request_batch,
 	set_batch_no_for_fg_on_manufacture_entry,
 	set_batch_no_for_delivery_note,
@@ -92,3 +94,28 @@ class TestResolveMaterialRequestBatch(TestCase):
 			"MAT-MR-0001_MRI-0001",
 			"name",
 		)
+
+class TestProcurementReceiptBatches(TestCase):
+	@patch("cardmasters_app.cardmasters_app.services.batch_handler.procurement_batch")
+	@patch("cardmasters_app.cardmasters_app.services.batch_handler.frappe")
+	def test_repeated_item_maps_by_purchase_order_line(self, frappe_mock, procurement_batch):
+		frappe_mock.get_cached_value.return_value = 1
+		def lookup(doctype, filters, fields, as_dict):
+			self.assertEqual(doctype, "Purchase Order Item")
+			self.assertEqual(filters["parent"], "PO-1")
+			return SimpleNamespace(sales_order="SO-1", sales_order_item="SOI-" + filters["name"])
+
+		frappe_mock.db.get_value.side_effect = lookup
+		procurement_batch.side_effect = lambda order, detail, item, create: f"{order}_{detail}"
+		rows = []
+		for line in ("A", "B", "A"):
+			row = MagicMock(item_code="SERVICE", purchase_order="PO-1", purchase_order_item=line,
+				batch_no=None, serial_and_batch_bundle=None, rejected_serial_and_batch_bundle=None)
+			row.get.return_value = None
+			rows.append(row)
+		assign_procurement_batches(SimpleNamespace(doctype="Purchase Receipt", is_return=0, items=rows))
+		for row in rows:
+			self.assertEqual(row.sales_order, "SO-1")
+			self.assertEqual(row.sales_order_item, "SOI-" + row.purchase_order_item)
+			self.assertEqual(row.batch_no, "SO-1_SOI-" + row.purchase_order_item)
+			self.assertEqual(row.use_serial_batch_fields, 1)

@@ -67,14 +67,35 @@ def procurement_batch(order, detail, item_code, create=False):
 	return batch_id
 
 
+def _map_procurement_receipt_order_line(row):
+	if not (row.purchase_order and row.purchase_order_item):
+		frappe.throw(_("Row {0} requires both a Purchase Order and a Purchase Order Item.").format(row.idx))
+	source = frappe.db.get_value(
+		"Purchase Order Item",
+		{"parent": row.purchase_order, "name": row.purchase_order_item, "docstatus": 1, "item_code": row.item_code},
+		["sales_order", "sales_order_item"], as_dict=True,
+	)
+	if not source or not (source.sales_order and source.sales_order_item):
+		frappe.throw(
+			_("Row {0} requires a matching submitted Purchase Order line linked to a Sales Order and Sales Order Item.")
+			.format(row.idx)
+		)
+	row.sales_order = source.sales_order
+	row.sales_order_item = source.sales_order_item
+
+
 def assign_procurement_batches(doc, method=None):
 	if doc.is_return:
 		return
 	receipt = doc.doctype == "Purchase Receipt"
 	for row in doc.items:
+		if not row.item_code or not frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
+			continue
+		if receipt and (row.purchase_order or row.purchase_order_item):
+			_map_procurement_receipt_order_line(row)
 		order = row.sales_order if receipt else row.against_sales_order
 		detail = row.sales_order_item if receipt else row.so_detail
-		if not (order or detail) or not frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
+		if not (order or detail):
 			continue
 		batch_id = procurement_batch(order, detail, row.item_code, create=receipt)
 		if receipt:

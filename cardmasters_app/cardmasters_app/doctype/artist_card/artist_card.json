@@ -16,6 +16,7 @@
   "customer",
   "workflow_state",
   "company",
+  "artists",
   "column_break_eojj",
   "expected_total_time",
   "difficulty",
@@ -48,10 +49,11 @@
   {
    "fieldname": "artist",
    "fieldtype": "Link",
+   "hidden": 1,
    "in_list_view": 1,
    "label": "Artist",
    "options": "Artist",
-   "reqd": 1
+   "read_only": 1
   },
   {
    "fieldname": "column_break_eojj",
@@ -170,14 +172,18 @@
   {
    "fieldname": "artist_2",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Artist 2",
-   "options": "Artist"
+   "options": "Artist",
+   "read_only": 1
   },
   {
    "fieldname": "artist_3",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Artist 3",
-   "options": "Artist"
+   "options": "Artist",
+   "read_only": 1
   },
   {
    "fieldname": "any_artist_search",
@@ -216,6 +222,12 @@
    "label": "Material Request",
    "options": "Material Request",
    "search_index": 1
+  },
+  {
+   "fieldname": "artists",
+   "fieldtype": "Table MultiSelect",
+   "label": "Artists",
+   "options": "Multi-Artist"
   }
  ],
  "grid_page_length": 50,
@@ -228,7 +240,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-09-05 15:03:23.514432",
+ "modified": "2026-12-03 15:01:18.644176",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Artist Card",
