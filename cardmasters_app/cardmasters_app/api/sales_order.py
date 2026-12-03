@@ -208,7 +208,7 @@ def create_project_for_sales_order(project_name, branch=None):
 
 
 @frappe.whitelist()
-def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name, child_docname="items", new_project_name=None):
+def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name, child_docname="items", new_project_name=None, new_customer=None, expected_customer=None):
     from erpnext.controllers.accounts_controller import update_child_qty_rate 
     # BULLETPROOFING: Frappe sometimes parses arrays automatically from the frontend.
     # The standard core function strictly expects a string. We ensure both forms exist.
@@ -218,6 +218,13 @@ def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name,
     else:
         data = json.loads(trans_items)
         trans_items_str = trans_items
+
+    if new_customer:
+        from cardmasters_app.cardmasters_app.services.sales_order_customer import correct_customer
+
+        if parent_doctype != "Sales Order" or child_docname != "items" or not expected_customer:
+            frappe.throw(_("Invalid Sales Order customer correction."))
+        correct_customer(parent_doctype_name, expected_customer, new_customer)
 
     # STEP 1: Let standard ERPNext handle all Qty, Rate, Stock, and GL logic safely
     # (Pass the stringified version)
@@ -239,13 +246,9 @@ def update_custom_child_fields(parent_doctype, trans_items, parent_doctype_name,
                 update_modified=False # Prevents unnecessary validation loops
             )
             
-    # STEP 4: Forcefully bypass submission locks to link the newly created project
+    # Keep the project link in the same transaction as the item and customer edits.
     if new_project_name and parent_doctype == "Sales Order":
-        frappe.db.sql("""
-            UPDATE `tabSales Order` 
-            SET project = %s 
-            WHERE name = %s
-        """, (new_project_name, parent_doctype_name), auto_commit=1)
+        frappe.db.set_value("Sales Order", parent_doctype_name, "project", new_project_name)
     
     # STEP 5: Update the parent document's timestamp so the UI knows it was refreshed
     frappe.db.set_value(parent_doctype, parent_doctype_name, "modified", frappe.utils.now())

@@ -103,6 +103,10 @@ app_include_css = [
 override_doctype_dashboards = {"Work Order": "cardmasters_app.cardmasters_app.services.subcontracting_progress.work_order_dashboard"}
 
 doc_events = {
+    "*": {
+        "on_change": "cardmasters_app.cardmasters_app.services.sales_order_customer.record_downstream_document",
+        "on_trash": "cardmasters_app.cardmasters_app.services.sales_order_customer.record_downstream_document",
+    },
     "Batch": {
         "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
@@ -200,6 +204,8 @@ doc_events = {
         ]
     },
     "Artist Card": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
         "before_save": [
             "cardmasters_app.cardmasters_app.event_handlers.artist_card.calculate_time_difference" # Time evaluation calculation
         ],

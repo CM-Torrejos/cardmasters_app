@@ -271,7 +271,16 @@
 			frm.remove_custom_button('Update Items'); 
 			
 			// 2. Add your own button with the exact same name
-			frm.add_custom_button('Update Items', () => {
+			frm.add_custom_button('Update Items', async () => {
+				const status = await frappe.xcall(
+					"cardmasters_app.cardmasters_app.services.sales_order_customer.customer_edit_status",
+					{sales_order: frm.doc.name}
+				);
+				if (status.customer !== frm.doc.customer) {
+					await frm.reload_doc();
+					frappe.msgprint(__("The customer changed. Open Update Items again."));
+					return;
+				}
 				
 				// --- NO MORE 'opts' --- 
 				// We hardcode the Sales Order specific parameters instead
@@ -326,7 +335,7 @@
 									args: {
 										item_code: this.value,
 										set_warehouse: frm.doc.set_warehouse,
-										customer: frm.doc.customer || frm.doc.party_name,
+										customer: dialog.get_value("new_customer") || frm.doc.customer,
 										currency: frm.doc.currency,
 										conversion_rate: frm.doc.conversion_rate,
 										price_list: frm.doc.selling_price_list,
@@ -403,6 +412,15 @@
 					title: __("Update Items"),
 					size: "extra-large",
 					fields: [
+						...(status.locked ? [{
+							fieldtype: "HTML",
+							fieldname: "customer_lock_message",
+							options: __("Customer edit is permanently locked.")
+						}] : [{
+							fieldtype: "Link", fieldname: "new_customer", label: __("Customer"),
+							options: "Customer", default: status.customer, reqd: 1,
+							get_query: () => ({filters: {disabled: 0}})
+						}]),
 						{ fieldname: "trans_items", fieldtype: "Table", label: "Items", cannot_add_rows: cannot_add_row, in_place_edit: false, reqd: 1, data: dialog_data, get_data: () => { return dialog_data; }, fields: fields }
 					],
 					primary_action: function () {
@@ -419,9 +437,10 @@
 					},
 					
 					update_items: function () {
-						// const trans_items = this.get_values()["trans_items"].filter((item) => !!item.item_code);
+						const values = this.get_values();
+						if (!values) return;
 						
-						const trans_items = this.get_values()["trans_items"]
+						const trans_items = values.trans_items
 						.filter((item) => !!item.item_code)
 						.map((item) => {
 							// Strip leading and trailing whitespace exactly like your Python script does
@@ -444,7 +463,9 @@
 									trans_items: trans_items,
 									parent_doctype_name: frm.doc.name,
 									child_docname: child_docname,
-									new_project_name: project_name 
+									new_project_name: project_name,
+									new_customer: customer_changed ? customer : undefined,
+									expected_customer: customer_changed ? status.customer : undefined
 								},
 								callback: function () {
 									frm.reload_doc();
@@ -491,7 +512,16 @@
 							proceed_with_update();
 						};
 						
-						check_project_and_proceed();
+						const customer = this.get_value("new_customer");
+						const customer_changed = !status.locked && customer && customer !== status.customer;
+						if (customer_changed) {
+							frappe.confirm(
+								__("Apply this order’s PO, prices, taxes and payment terms to the selected customer? Billing, shipping and contact details will refresh from the customer record."),
+								check_project_and_proceed
+							);
+						} else {
+							check_project_and_proceed();
+						}
 					},
 					primary_action_label: __("Update"),
 				});
