@@ -43,7 +43,7 @@ fixtures = [
 # Client Scripts mapping per DocType
 doctype_js = {
     "Subcontracting Order": "public/js/subcontracting_order.js",
-    "Purchase Order": "public/js/purchase_order.js",
+    "Purchase Order": ["public/js/procurement_items.js", "public/js/purchase_order.js"],
     "Process Statement Of Accounts": "public/js/process_statement_of_accounts.js",
     "Customer": "public/js/customer.js",
     "Sales Order": [
@@ -68,7 +68,7 @@ doctype_js = {
     "Credit Memo": "public/js/credit_memo.js",
     "Material Request": "public/js/material_request.js",
     "Journal Entry": "public/js/journal_entry.js",
-    "Purchase Receipt": "public/js/purchase_receipt.js",
+    "Purchase Receipt": ["public/js/procurement_items.js", "public/js/purchase_receipt.js"],
 }
 
 # Override core classes for custom calculations and accounting entry injections
@@ -280,7 +280,8 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
-        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches"
+        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
+        "before_save": "cardmasters_app.cardmasters_app.api.purchase_receipt.warn_matching_purchase_orders",
     },
     "Delivery Note": {
         "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",

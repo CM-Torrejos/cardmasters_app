@@ -110,3 +110,86 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 		target_doc,
 		set_missing_values,
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def get_procurement_service_rows(sales_order, purchase_receipt):
+	from cardmasters_app.cardmasters_app.services.procurement_items import procurement_service_rows
+
+	return procurement_service_rows(sales_order, purchase_receipt, "Purchase Receipt")
+
+
+def warn_matching_purchase_orders(doc, method=None):
+	from html import escape
+
+	from frappe.utils import get_url_to_form
+
+	if doc.is_return or not frappe.has_permission("Purchase Order", "read"):
+		return
+	rows = [
+		row for row in doc.items
+		if row.item_code and row.sales_order and not (row.purchase_order or row.purchase_order_item)
+	]
+	if not rows:
+		return
+
+	def link(doctype, name):
+		return f'<a href="{escape(get_url_to_form(doctype, name))}">{escape(name)}</a>'
+
+	keys = {}
+	for row in rows:
+		is_service = frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item")
+		if is_service and not row.sales_order_item:
+			continue
+		keys[row.idx] = (row.item_code, row.sales_order, row.sales_order_item if is_service else None)
+	if not keys:
+		return
+
+	matches = {key: set() for key in keys.values()}
+	for line in frappe.get_all(
+		"Purchase Order Item",
+		filters={
+			"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["<", 2],
+			"item_code": ["in", sorted({key[0] for key in matches})],
+			"sales_order": ["in", sorted({key[1] for key in matches})],
+		},
+		fields=["parent", "item_code", "sales_order", "sales_order_item"],
+	):
+		for detail in (None, line.sales_order_item):
+			key = (line.item_code, line.sales_order, detail)
+			if key in matches:
+				matches[key].add(line.parent)
+
+	names = set().union(*matches.values())
+	if not names:
+		return
+	orders = {
+		order.name: order.status for order in frappe.get_list(
+			"Purchase Order",
+			filters={"name": ["in", list(names)], "company": doc.company, "docstatus": ["<", 2]},
+			fields=["name", "status"], limit_page_length=0,
+		)
+	}
+	table_rows = []
+	for idx, key in keys.items():
+		item_code, sales_order, _detail = key
+		order_links = [
+			f'<div>{link("Purchase Order", name)} <small class="text-muted">{escape(frappe._(orders[name]))}</small></div>'
+			for name in sorted(matches[key].intersection(orders))
+		]
+		if order_links:
+			row_label = frappe._("Row {0}").format(idx)
+			table_rows.append(
+				f'<tr><td>{link("Item", item_code)}'
+				f'<div class="small text-muted">{row_label} · {link("Sales Order", sales_order)}</div></td>'
+				f'<td>{"".join(order_links)}</td></tr>'
+			)
+	if table_rows:
+		message = frappe._("If these items are for an existing Purchase Order, create the receipt from that order.")
+		frappe.msgprint(
+			f'<p>{message}</p><div class="table-responsive"><table class="table table-sm">'
+			f'<thead><tr><th scope="col">{frappe._("Receipt item")}</th>'
+			f'<th scope="col">{frappe._("Matching Purchase Order")}</th></tr></thead>'
+			f'<tbody>{"".join(table_rows)}</tbody></table></div>',
+			title=frappe._("Matching Purchase Orders found"), indicator="orange",
+		)

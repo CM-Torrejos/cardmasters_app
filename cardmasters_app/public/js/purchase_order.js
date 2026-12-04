@@ -14,6 +14,12 @@ function apply_subcontracted_finished_good(frm) {
 	}
 }
 
+register_procurement_items("Purchase Order", {
+	method: "cardmasters_app.cardmasters_app.event_handlers.purchase_order.get_procurement_service_rows",
+	argument: "purchase_order",
+	after_append: apply_subcontracted_finished_good,
+});
+
 frappe.ui.form.on("Purchase Order", {
 	async onload(frm) {
 		if (frm.is_new()) {
