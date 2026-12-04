@@ -13,6 +13,15 @@
 	
 	frappe.ui.form.on('Sales Order', {
 		setup: function(frm) {
+			const standard_make_purchase_order = frm.cscript.make_purchase_order;
+			frm.cscript.make_purchase_order = function () {
+				const has_pending_items = frm.doc.items.some(item =>
+					flt(item.stock_qty) > this.get_ordered_qty(item, frm.doc)
+				);
+				if (has_pending_items) return standard_make_purchase_order.call(this);
+				return frappe.new_doc('Purchase Order', { company: frm.doc.company });
+			};
+
 			// Desk caches forms; reset the reminder when navigating away or reopening.
 			frappe.router.on('change', () => {
 				frm.__payment_warning_order = null;
@@ -669,13 +678,16 @@
 		const render_id = frm.__so_progress_render_id = (frm.__so_progress_render_id || 0) + 1;
 		const summary = frm.fields_dict.custom_progress_summary?.$wrapper;
 		const backjobs = frm.fields_dict.custom_backjob_summary?.$wrapper;
+		const dashboard = frm.fields_dict.custom_procurement_progress?.$wrapper;
 		if (frm.is_new()) {
+			dashboard?.html(progress_message(__("Save this Sales Order to view procurement.")));
 			summary?.empty();
 			backjobs?.empty();
 			return;
 		}
 
 		const sales_order_name = frm.doc.name;
+		dashboard?.html(progress_message(__("Loading procurement…")));
 		const [work_orders, procurement] = await Promise.all([
 			frappe.xcall('frappe.client.get_list', {
 				doctype: 'Work Order',
@@ -690,10 +702,15 @@
 			}).catch(() => null),
 			frappe.xcall(
 				'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress',
-				{ sales_order_name }
+				{ sales_order_name, include_materials: true }
 			).catch(() => null)
 		]);
 		if (frm.__so_progress_render_id !== render_id || frm.doc.name !== sales_order_name) return;
+
+		const all_groups = Object.entries(procurement || {});
+		dashboard?.html(progress_card_styles() + (procurement
+			? render_procurement_dashboard(frm.doc.items || [], all_groups)
+			: progress_message(__('Procurement information unavailable.'))));
 
 		const [withdrawals_by_work_order, batch_delivery_by_work_order] = await Promise.all([
 			new Promise(resolve => load_work_order_withdrawals(work_orders || [], resolve)),
@@ -708,7 +725,7 @@
 		) || [];
 		const work_order_items = new Set(standard_work_orders.map(wo => wo.sales_order_item));
 		const backjob_items = new Set(backjob_work_orders.map(wo => wo.custom_document_item_id));
-		const procurement_rows = new Map(Object.entries(procurement || {}));
+		const procurement_rows = new Map(all_groups.filter(([, group]) => group.service_row));
 		const work_order_cards = render_work_order_cards(
 			items.filter(item => !procurement_rows.has(item.name) || work_order_items.has(item.name)),
 			standard_work_orders, 'sales_order_item', withdrawals_by_work_order,
@@ -822,44 +839,86 @@
 				rows += `<tr class="so-progress-empty"><td colspan="6">${__('No Work Order created for remaining quantity')}: ${escape_progress_value(remaining_qty)}</td></tr>`;
 			}
 
-			return render_progress_card(so_item, [
+			return render_progress_card(so_item, progress_table([
 				__('Work Order'), __('Qty'), __('Production Status'), __('Withdrawals'),
 				__('Consumption Status'), __('Delivery Status')
-			], rows, 'so-progress-wo-table');
+			], rows, 'so-progress-wo-table'));
 		}).join('');
 	}
 
-	function render_procurement_cards(items, procurement_rows) {
-		return items.filter(item => procurement_rows.has(item.name)).map(item => {
-			const { purchase_orders, purchase_receipts } = procurement_rows.get(item.name);
-			const no_order = purchase_orders === null ? __('Purchase Orders unavailable') : __('No Purchase Order linked');
-			const no_receipt = purchase_receipts === null ? __('Purchase Receipts unavailable') : __('No Purchase Receipt linked');
-			const order_rows = (purchase_orders || []).map(order => {
-				const receipts = order.receipts.length ? order.receipts : [null];
-				return receipts.map((receipt, index) => `<tr>
-					${index === 0 ? `
-						<td rowspan="${receipts.length}">${render_procurement_document(order, 'purchase-order', order.schedule_date, __('Due {0}'))}</td>
-						<td rowspan="${receipts.length}" class="text-right">${procurement_quantity(order)}</td>` : ''}
-					<td>${receipt ? render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}')) : progress_message(no_receipt)}</td>
-					<td class="text-right">${receipt ? procurement_quantity(receipt) : ''}</td>
-					<td>${escape_progress_value(receipt?.supplier_name || order.supplier_name)}</td>
-				</tr>`).join('');
-			}).join('');
-			const receipt_rows = (purchase_receipts || []).map(receipt => `<tr>
-				<td>${progress_message(receipt.is_direct ? __('Direct receipt') : __('Purchase Order unavailable'))}</td>
-				<td></td>
-				<td>${render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}'))}</td>
-				<td class="text-right">${procurement_quantity(receipt)}</td>
-				<td>${escape_progress_value(receipt.supplier_name)}</td>
+	function procurement_history({ purchase_orders, purchase_receipts }) {
+		const no_order = purchase_orders === null ? __('Purchase Orders unavailable') : __('No Purchase Order linked');
+		const no_receipt = purchase_receipts === null ? __('Purchase Receipts unavailable') : __('No Purchase Receipt linked');
+		const order_rows = (purchase_orders || []).map(order => {
+			const receipts = order.receipts.length ? order.receipts : [null];
+			return receipts.map((receipt, index) => `<tr>
+				${index === 0 ? `
+					<td rowspan="${receipts.length}">${render_procurement_document(order, 'purchase-order', order.schedule_date, __('Due {0}'))}</td>
+					<td rowspan="${receipts.length}" class="text-right">${procurement_quantity(order)}</td>` : ''}
+				<td>${receipt ? render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}')) : progress_message(no_receipt)}</td>
+				<td class="text-right">${receipt ? procurement_quantity(receipt) : ''}</td>
 			</tr>`).join('');
-			const rows = order_rows + receipt_rows || `<tr>
-				<td>${progress_message(no_order)}</td><td></td>
-				<td>${progress_message(no_receipt)}</td><td></td><td></td>
-			</tr>`;
-			return render_progress_card(item, [
-				__('Purchase Order'), __('Ordered Qty'), __('Purchase Receipt'), __('Accepted Qty'), __('Supplier')
-			], rows, 'so-progress-procurement-table');
 		}).join('');
+		const receipt_rows = (purchase_receipts || []).map(receipt => `<tr>
+			<td>${progress_message(receipt.is_direct ? __('Direct receipt') : __('Purchase Order unavailable'))}</td>
+			<td></td>
+			<td>${render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}'))}</td>
+			<td class="text-right">${procurement_quantity(receipt)}</td>
+		</tr>`).join('');
+		const rows = order_rows + receipt_rows || `<tr>
+			<td>${progress_message(no_order)}</td><td></td>
+			<td>${progress_message(no_receipt)}</td><td></td>
+		</tr>`;
+		return progress_table([
+			__('Purchase Order'), __('Ordered Qty'), __('Purchase Receipt'), __('Accepted Qty')
+		], rows, 'so-progress-procurement-table');
+	}
+
+	function render_procurement_cards(items, procurement_rows) {
+		return items.filter(item => procurement_rows.has(item.name)).map(item =>
+			render_progress_card(item, procurement_history(procurement_rows.get(item.name)))
+		).join('');
+	}
+
+	function render_procurement_dashboard(items, groups) {
+		if (!groups.length) return progress_message(__('No procurement items or linked purchasing documents visible.'));
+		const sources = new Map(items.map(row => [row.name, row]));
+		const sum = (docs, field) => docs.filter(d => d.docstatus === 1)
+			.reduce((total, d) => total + Number(d[field] || 0), 0);
+		const cards = groups.map(([key, group]) => {
+			const source = sources.get(key);
+			const orders = group.purchase_orders || [];
+			const standalone = group.purchase_receipts || [];
+			const receipts = [...orders.flatMap(order => order.receipts), ...standalone];
+			const received = sum(receipts, 'stock_qty');
+			const open = sum(orders, 'open_qty');
+			let status = __('No purchasing activity');
+			if (open > 0) status = received > 0 ? __('Received · PO still open') : __('Awaiting receipt');
+			else if (received > 0) status = __('Receipt recorded');
+			else if (received < 0) status = __('Net returns');
+			else if (receipts.some(d => d.docstatus === 1)) status = __('Net received is zero');
+			else if (orders.some(d => d.docstatus === 1)) status = __('No open PO quantity');
+			else if (orders.length || receipts.length) status = __('Draft');
+			else if (!group.purchase_orders || !group.purchase_receipts) status = __('Limited visibility');
+			const quantity = value => escape_progress_value(format_number(value)) + ' ' + escape_progress_value(group.stock_uom);
+			const metric = (label, value, visible) => `<div><small class="text-muted">${label}</small>
+				<strong class="d-block">${visible ? quantity(value) : __('Unavailable')}</strong></div>`;
+			const details = source ? [__('SO Row #{0}', [source.idx]), strip_html(source.custom_particulars || '')]
+				.filter(Boolean).map(escape_progress_value).join(' · ') : __('Linked to Sales Order');
+			const history = orders.length || receipts.length ? `<details class="so-procurement-history">
+				<summary>${__('Purchasing documents')}</summary>${procurement_history(group)}</details>` : '';
+			return `<section class="so-progress-card"><div class="so-progress-card__meta">
+				<div class="so-procurement-heading"><strong>${escape_progress_value(group.item_code)}</strong><span class="small text-muted">${status}</span></div>
+				<div class="text-muted small">${details}</div></div><div class="so-procurement-metrics">
+				${source && group.service_row ? metric(__('Required'), source.stock_qty, true) : ''}
+				${metric(__('Ordered'), sum(orders, 'stock_qty'), group.purchase_orders)}
+				${metric(__('Open on PO'), open, group.purchase_orders)}
+				${metric(__('Received, net'), received, group.purchase_receipts)}
+				${metric(__('Of which direct'), sum(standalone.filter(d => d.is_direct), 'stock_qty'), group.purchase_receipts)}
+				</div>${history}</section>`;
+		}).join('');
+		return render_progress_section(__('Procurement overview'),
+			`<p class="text-muted small">${__('Quantities use submitted documents and stock units. Received quantities include returns. Direct receipts leave linked PO balances open.')}</p>` + cards);
 	}
 
 	function render_procurement_document(doc, route, date, date_label) {
@@ -877,7 +936,7 @@
 		return frappe.utils.escape_html(String(value ?? ''));
 	}
 
-	function render_progress_card(item, headings, rows, table_class) {
+	function render_progress_card(item, content) {
 		const safe = escape_progress_value;
 		return `<section class="so-progress-card">
 			<div class="so-progress-card__meta">
@@ -886,13 +945,17 @@
 				<div class="so-progress-card__particulars"><span>${__('Particulars')}:</span> ${safe(strip_html((item.custom_particulars || '').replace(/<img\b[^>]*>/gi, () => __('[Image]'))))}</div>
 				<div class="so-progress-card__quantity">${__('Quantity')}: ${safe(item.qty)}</div>
 			</div>
-			<div class="so-progress-card__table-wrap">
+			${content}
+		</section>`;
+	}
+
+	function progress_table(headings, rows, table_class) {
+		return `<div class="so-progress-card__table-wrap">
 				<table class="so-progress-table ${table_class}">
 					<thead><tr>${headings.map(heading => `<th>${heading}</th>`).join('')}</tr></thead>
 					<tbody>${rows}</tbody>
 				</table>
-			</div>
-		</section>`;
+			</div>`;
 	}
 
 	function get_work_order_production_status(wo, safe) {
@@ -933,6 +996,10 @@
 	function progress_card_styles() {
 		return `
 			<style>
+				.so-procurement-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+				.so-procurement-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); gap: 12px; padding: 12px 16px; }
+				.so-procurement-history { border-top: 1px solid var(--border-color); }
+				.so-procurement-history summary { cursor: pointer; padding: 9px 16px; color: var(--text-muted); }
 				.so-progress-section > h4 { margin: 0 0 14px; }
 				.so-progress-section--divider { border-top: 2px solid var(--border-color); margin-top: 24px; padding-top: 18px; }
 				.so-progress-card { border: 1px solid var(--border-color); border-radius: var(--border-radius-md, 8px); margin: 0 0 18px; overflow: hidden; background: var(--card-bg, var(--fg-color)); }
@@ -952,10 +1019,9 @@
 				.so-progress-wo-table th:nth-child(4) { width: 18%; }
 				.so-progress-wo-table th:nth-child(5) { width: 21%; }
 				.so-progress-wo-table th:nth-child(6) { width: 18%; }
-				.so-progress-procurement-table th:nth-child(1), .so-progress-procurement-table th:nth-child(3) { width: 28%; }
-				.so-progress-procurement-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { width: 12%; }
+				.so-progress-procurement-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { width: 16%; text-align: right; }
 				.so-progress-table tbody tr:last-child td { border-bottom: 0; }
-				.so-progress-table .text-right, .so-progress-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { text-align: right; }
+				.so-progress-table .text-right, .so-progress-table th:nth-child(2) { text-align: right; }
 				.so-progress-wo-table .so-progress-delivery { white-space: pre-line; }
 				.so-progress-withdrawal { display: block; width: fit-content; max-width: 100%; }
 				.so-progress-withdrawal + .so-progress-withdrawal { margin-top: 3px; }
