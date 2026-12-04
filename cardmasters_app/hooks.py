@@ -242,7 +242,6 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
         "after_insert": "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging", # Condition-based auto-tagging
-        "on_update": "cardmasters_app.cardmasters_app.services.sales_order_workflow.complete_production_without_work_orders",
         'on_update_after_submit': [
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields
