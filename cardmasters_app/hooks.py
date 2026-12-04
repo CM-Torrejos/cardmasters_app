@@ -219,6 +219,9 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation"
         ]
     },
+    "Material Request": {
+        "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
+    },
     "Sales Order": {
         "before_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_payment_requirements.validate_payment_requirements",
