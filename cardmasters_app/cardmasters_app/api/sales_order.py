@@ -7,10 +7,16 @@ from cardmasters_app.cardmasters_app.services.particulars import prepare_particu
 
 
 @frappe.whitelist()
-def get_sales_order_procurement_progress(sales_order_name: str):
+def get_sales_order_procurement_progress(sales_order_name: str, include_materials: bool = False):
     sales_order = frappe.get_doc("Sales Order", sales_order_name)
     sales_order.check_permission("read")
-    item_codes = {row.item_code for row in sales_order.items if row.item_code}
+    return _procurement_progress(sales_order, include_materials)
+
+
+def _procurement_progress(request, include_materials):
+    is_sales_order = request.doctype == "Sales Order"
+    reference = "sales_order" if is_sales_order else "material_request"
+    item_codes = {row.item_code for row in request.items if row.item_code}
     if not item_codes:
         return {}
 
@@ -18,38 +24,59 @@ def get_sales_order_procurement_progress(sales_order_name: str):
         "Item",
         filters={"name": ["in", sorted(item_codes)], "custom_procurement_service_item": 1},
         pluck="name",
-    ))
-    items_by_row = {row.name: row.item_code for row in sales_order.items if row.item_code in procurement_items}
-    if not items_by_row:
-        return {}
-
+    )) if is_sales_order else set()
+    items_by_row = {row.name: row for row in request.items} if is_sales_order else {}
     can_read_orders = frappe.has_permission("Purchase Order", "read")
     can_read_receipts = frappe.has_permission("Purchase Receipt", "read")
-    progress = {
-        row: {
+    progress = {}
+
+    def group(item_code, detail, stock_uom):
+        source = items_by_row.get(detail)
+        if source and source.item_code != item_code:
+            source = None
+        key = source.name if source else f"material:{item_code}"
+        return progress.setdefault(key, {
+            "item_code": item_code,
+            "stock_uom": stock_uom,
+            "source_row": {
+                "idx": source.idx, "stock_qty": source.stock_qty,
+                "custom_particulars": source.get("custom_particulars"),
+            } if include_materials and source else None,
+            "service_row": bool(source and item_code in procurement_items),
             "purchase_orders": [] if can_read_orders else None,
             "purchase_receipts": [] if can_read_receipts else None,
-        }
-        for row in items_by_row
-    }
-    if not (can_read_orders or can_read_receipts):
+        })
+
+    for row in request.items:
+        if row.item_code in procurement_items:
+            group(row.item_code, row.name, row.stock_uom)
+    if not (can_read_orders or can_read_receipts) or (not progress and not include_materials):
         return progress
 
+    source_links = [["sales_order_item", "in", list(items_by_row)]] if is_sales_order else []
+    if include_materials:
+        source_links.append([reference, "=", request.name])
+    link_fields = [reference, "sales_order_item"] if is_sales_order else [reference]
     linked_purchase_items = frappe.get_all(
         "Purchase Order Item",
-        filters={
-            "parenttype": "Purchase Order",
-            "parentfield": "items",
-            "sales_order_item": ["in", list(items_by_row)],
-        },
-        fields=["name", "parent", "sales_order", "sales_order_item", "item_code", "qty", "uom", "schedule_date"],
+        filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["!=", 2]},
+        or_filters=source_links,
+        fields=["name", "parent", *link_fields, "item_code", "qty", "uom",
+                "stock_qty", "stock_uom", "received_qty", "conversion_factor", "schedule_date"],
         order_by="parent asc, idx asc",
     )
-    purchase_items = {
-        row.name: row for row in linked_purchase_items
-        if row.item_code == items_by_row[row.sales_order_item]
-        and (not row.sales_order or row.sales_order == sales_order.name)
-    }
+
+    def belongs(row, detail):
+        if not is_sales_order:
+            return request.name == row.material_request
+        if row.sales_order and row.sales_order != request.name:
+            return False
+        source = items_by_row.get(detail)
+        exact = source and source.item_code == row.item_code
+        return bool((exact and (include_materials or row.item_code in procurement_items))
+                    or (include_materials and row.sales_order == request.name))
+
+    purchase_items = {row.name: row for row in linked_purchase_items if belongs(row, row.sales_order_item)}
     purchase_orders = (
         _get_readable_procurement_documents("Purchase Order", purchase_items.values())
         if can_read_orders else {}
@@ -64,15 +91,18 @@ def get_sales_order_procurement_progress(sales_order_name: str):
             "qty": row.qty,
             "uom": row.uom,
             "schedule_date": row.schedule_date,
+            "stock_qty": row.stock_qty,
+            "open_qty": max(0, row.qty - (row.received_qty or 0)) * (row.conversion_factor or 1)
+                        if order.docstatus == 1 and order.status != "Closed" else 0,
             "receipts": [],
         }
         orders_by_item[row.name] = entry
-        progress[row.sales_order_item]["purchase_orders"].append(entry)
+        group(row.item_code, row.sales_order_item, row.stock_uom)["purchase_orders"].append(entry)
 
     if not can_read_receipts:
         return progress
 
-    receipt_links = [["sales_order_item", "in", list(items_by_row)]]
+    receipt_links = list(source_links)
     if purchase_items:
         receipt_links.append(["purchase_order_item", "in", list(purchase_items)])
     receipt_items = frappe.get_all(
@@ -80,8 +110,8 @@ def get_sales_order_procurement_progress(sales_order_name: str):
         filters={"parenttype": "Purchase Receipt", "parentfield": "items"},
         or_filters=receipt_links,
         fields=[
-            "parent", "sales_order", "sales_order_item", "purchase_order", "purchase_order_item",
-            "item_code", "qty", "uom",
+            "parent", *link_fields, "purchase_order", "purchase_order_item",
+            "item_code", "qty", "uom", "stock_uom", "stock_qty",
         ],
         order_by="parent asc, idx asc",
     )
@@ -90,21 +120,17 @@ def get_sales_order_procurement_progress(sales_order_name: str):
         receipt = receipts.get(row.parent)
         purchase_item = purchase_items.get(row.purchase_order_item)
         sales_item = row.sales_order_item or (purchase_item.sales_order_item if purchase_item else None)
-        if (
-            not receipt
-            or sales_item not in items_by_row
-            or items_by_row.get(sales_item) != row.item_code
-            or (row.sales_order and row.sales_order != sales_order.name)
-        ):
+        inherited = purchase_item and purchase_item.item_code == row.item_code and not row.get(reference)
+        if not receipt or not (belongs(row, sales_item) or (include_materials and inherited)):
             continue
 
-        entry = {**receipt, "qty": row.qty, "uom": row.uom}
+        entry = {**receipt, "qty": row.qty, "uom": row.uom, "stock_qty": row.stock_qty}
         order = orders_by_item.get(row.purchase_order_item)
-        if order and purchase_item.sales_order_item == sales_item:
+        if order and purchase_item.sales_order_item == sales_item and purchase_item.item_code == row.item_code:
             order["receipts"].append(entry)
         else:
             entry["is_direct"] = not (row.purchase_order or row.purchase_order_item)
-            progress[sales_item]["purchase_receipts"].append(entry)
+            group(row.item_code, sales_item, row.stock_uom)["purchase_receipts"].append(entry)
 
     return progress
 
@@ -117,7 +143,7 @@ def _get_readable_procurement_documents(doctype, item_rows, *extra_fields):
         doc.name: doc for doc in frappe.get_list(
             doctype,
             filters={"name": ["in", names], "docstatus": ["!=", 2]},
-            fields=["name", "supplier_name", "status", *extra_fields],
+            fields=["name", "status", "docstatus", *extra_fields],
             limit_page_length=0,
         )
         if frappe.has_permission(doctype, "read", doc=doc.name)

@@ -43,12 +43,12 @@ fixtures = [
 # Client Scripts mapping per DocType
 doctype_js = {
     "Subcontracting Order": "public/js/subcontracting_order.js",
-    "Purchase Order": "public/js/purchase_order.js",
+    "Purchase Order": ["public/js/procurement_items.js", "public/js/purchase_order.js"],
     "Process Statement Of Accounts": "public/js/process_statement_of_accounts.js",
     "Customer": "public/js/customer.js",
     "Sales Order": [
+        "public/js/procurement_dashboard.js",
         "public/js/sales_order_refactored.js", # SO client validations, edits, and discrepancy warning logic
-        "public/js/sales_order/grid_resize.js",  # UI Grid resizing enhancement
         "public/js/sales_order/delivery_backlog.js"
     ],
     "Quotation": "public/js/quotation.js",
@@ -56,6 +56,7 @@ doctype_js = {
         "public/js/job_card/remove_assign_job_to_employee.js" # Remove employee assignment restrictions
     ],
     "Work Order": [
+        "public/js/procurement_dashboard.js",
         "public/js/work_order.js", # Controlled qty edit form
         "public/js/work_order/operation_progress.js", # Submitted operation Progress dropdown
         "public/js/work_order/skip_material_transfer.js" # Quick action to skip transfers
@@ -67,9 +68,9 @@ doctype_js = {
     "Payment Entry": "public/js/payment_entry.js", # Payment reversal out-of-period trigger button
     "Sales Invoice": "public/js/sales_invoice.js",
     "Credit Memo": "public/js/credit_memo.js",
-    "Material Request": "public/js/material_request.js",
+    "Material Request": ["public/js/procurement_dashboard.js", "public/js/material_request.js"],
     "Journal Entry": "public/js/journal_entry.js",
-    "Purchase Receipt": "public/js/purchase_receipt.js",
+    "Purchase Receipt": ["public/js/procurement_items.js", "public/js/purchase_receipt.js"],
     "Employee": "public/js/employee.js"
 }
 
@@ -88,6 +89,7 @@ app_include_js = [
     "/assets/cardmasters_app/js/notification_badge.js",
     "/assets/cardmasters_app/js/soa_preview.js",
     "/assets/cardmasters_app/js/utils.js",
+    "/assets/cardmasters_app/js/grid_row_shrink.js",
     "/assets/cardmasters_app/js/workflow_cancel_confirmation.js",
     "/assets/cardmasters_app/js/workspace_filter_routes.js", # Preserve filter DocTypes in workspace links
     "/assets/cardmasters_app/js/workspace_card_filters.js",
@@ -137,6 +139,7 @@ doc_events = {
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
+            "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
         ],
     },
     "Process Statement Of Accounts": {
@@ -224,6 +227,7 @@ doc_events = {
         "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
     },
     "Sales Order": {
+        "before_validate": "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
         "before_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_payment_requirements.validate_payment_requirements",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
@@ -242,10 +246,7 @@ doc_events = {
         "after_submit": [
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
-        "after_insert": "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging", # Condition-based auto-tagging
-        "on_update": "cardmasters_app.cardmasters_app.services.sales_order_workflow.complete_production_without_work_orders",
         'on_update_after_submit': [
-            "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_item_rates"
         ],
@@ -263,6 +264,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_item_specifics_particulars_spaces"
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
             "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_update_on_submitted_doc" # Sync grant ledger updates retroactively
@@ -282,7 +284,11 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
-        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches"
+        "before_validate": [
+            "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
+            "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
+        ],
+        "before_save": "cardmasters_app.cardmasters_app.api.purchase_receipt.warn_matching_purchase_orders",
     },
     "Delivery Note": {
         "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",

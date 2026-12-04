@@ -8,6 +8,11 @@ from cardmasters_app.cardmasters_app.doctype.cardmasters_settings.cardmasters_se
 )
 
 
+def mark_credit_memo_as_sponsored(doc, _method=None):
+	if doc.get("custom_payment_method") == "Credit Memo":
+		doc.custom_sponsored = 1
+
+
 def get_grant_covered_amount(grant_doc, sales_order_total):
 	"""Return the portion of a Sales Order that the grant can still cover."""
 	available_balance = flt(grant_doc.available_balance)

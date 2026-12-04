@@ -52,7 +52,14 @@
   "wo_draft_status",
   "wo_not_started_status",
   "wo_in_production_status",
-  "wo_in_claiming_status"
+  "wo_in_claiming_status",
+  "dnr_automation",
+  "dnr_draft",
+  "dnr_investigation",
+  "dnr_processing",
+  "dnr_pending_audit",
+  "dnr_audited",
+  "dnr_close"
  ],
  "fields": [
   {
@@ -344,13 +351,55 @@
    "fieldname": "enable_sales_order_workflow_automation",
    "fieldtype": "Check",
    "label": "Enable Automatic Sales Order Workflow Transitions"
+  },
+  {
+   "fieldname": "dnr_automation",
+   "fieldtype": "Tab Break",
+   "label": "DNR Automation"
+  },
+  {
+   "fieldname": "dnr_draft",
+   "fieldtype": "Link",
+   "label": "Draft",
+   "options": "Damage Reason",
+   "description": "For each stage, select the Damage Reason whose name matches the DNR workflow state."
+  },
+  {
+   "fieldname": "dnr_investigation",
+   "fieldtype": "Link",
+   "label": "Investigation",
+   "options": "Damage Reason"
+  },
+  {
+   "fieldname": "dnr_processing",
+   "fieldtype": "Link",
+   "label": "Processing",
+   "options": "Damage Reason"
+  },
+  {
+   "fieldname": "dnr_pending_audit",
+   "fieldtype": "Link",
+   "label": "Pending Audit",
+   "options": "Damage Reason"
+  },
+  {
+   "fieldname": "dnr_audited",
+   "fieldtype": "Link",
+   "label": "Audited",
+   "options": "Damage Reason"
+  },
+  {
+   "fieldname": "dnr_close",
+   "fieldtype": "Link",
+   "label": "Close",
+   "options": "Damage Reason"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-09 14:04:00.846538",
+ "modified": "2026-12-04 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Cardmasters Settings",
