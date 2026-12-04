@@ -15,7 +15,9 @@
   "issue_date",
   "expiry_date",
   "score",
-  "remarks"
+  "remarks",
+  "section_break_ttss",
+  "document_preview"
  ],
  "fields": [
   {
@@ -23,6 +25,7 @@
    "fieldname": "employee",
    "fieldtype": "Link",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Employee",
    "options": "Employee",
    "reqd": 1
@@ -45,6 +48,7 @@
    "fieldname": "document_type",
    "fieldtype": "Link",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Document Type",
    "options": "Employee Document Type",
    "reqd": 1
@@ -79,12 +83,22 @@
    "fieldname": "score",
    "fieldtype": "Float",
    "label": "Score"
+  },
+  {
+   "fieldname": "section_break_ttss",
+   "fieldtype": "Section Break",
+   "label": "Preview"
+  },
+  {
+   "fieldname": "document_preview",
+   "fieldtype": "HTML",
+   "label": "Document Preview"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 08:16:04.588927",
+ "modified": "2026-12-04 10:40:30.623621",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Employee Document",
