@@ -28,17 +28,55 @@ async function update_sales_order_access(frm, grid_row) {
 	grid_row.toggle_editable("sales_order", !read_only);
 }
 
+async function update_material_request_access(frm, row) {
+	const name = row.material_request;
+	const manual = frm.doc.docstatus === 0 && !frm.doc.is_return && !row.material_request_item
+		&& !row.purchase_order && !row.purchase_order_item && !row.purchase_invoice_item;
+	let manufacture = false;
+	if (manual && name) {
+		if (!frm.manufacture_requests.has(name)) {
+			const lookup = frappe.db.get_value("Material Request", name, "material_request_type")
+				.then(r => r.message?.material_request_type === "Manufacture")
+				.catch(error => { frm.manufacture_requests.delete(name); throw error; });
+			frm.manufacture_requests.set(name, lookup);
+		}
+		manufacture = await frm.manufacture_requests.get(name);
+		if (row.material_request !== name) return;
+	}
+	const editable = manual && (!name || manufacture);
+	const grid_row = frm.fields_dict.items.grid.grid_rows_by_docname?.[row.name];
+	const field = frappe.meta.get_docfield(row.doctype, "material_request", row.name);
+	field.read_only = editable ? 0 : 1;
+	grid_row?.toggle_editable("material_request", editable);
+	if (frm.doctype === "Purchase Order") {
+		const id = frappe.meta.get_docfield(row.doctype, "material_request_item", row.name);
+		id.mandatory_depends_on = manufacture ? null : frappe.meta.get_docfield(row.doctype, id.fieldname).mandatory_depends_on;
+		id.reqd = name && !manufacture ? 1 : 0;
+	}
+}
+
 function register_procurement_items(doctype, options) {
 	frappe.ui.form.on(doctype, {
 		setup(frm) {
+			frm.manufacture_requests = new Map();
+			frm.set_query("material_request", "items", () => ({
+				filters: { company: frm.doc.company, docstatus: 1, material_request_type: "Manufacture" },
+			}));
 			frm.procurement_service_flags = new Map();
 			$(frm.wrapper).on("grid-row-render", (event, grid_row) => {
-				if (grid_row.doc.parentfield === "items") update_sales_order_access(frm, grid_row);
+				if (grid_row.doc.parentfield === "items") {
+					update_sales_order_access(frm, grid_row);
+					update_material_request_access(frm, grid_row.doc);
+				}
 			});
 		},
 
 		onload(frm) {
 			frm.procurement_service_flags.clear();
+			frm.manufacture_requests.clear();
+		},
+		validate(frm) {
+			return Promise.all(frm.doc.items.map(row => update_material_request_access(frm, row)));
 		},
 		refresh(frm) {
 			if (frm.doc.docstatus === 0 && !frm.doc.is_return) {
@@ -74,7 +112,12 @@ function register_procurement_items(doctype, options) {
 	});
 
 	frappe.ui.form.on(doctype + " Item", {
+		material_request(frm, cdt, cdn) {
+			return update_material_request_access(frm, locals[cdt][cdn]);
+		},
+
 		form_render(frm, cdt, cdn) {
+			update_material_request_access(frm, locals[cdt][cdn]);
 			return update_sales_order_access(frm, frm.fields_dict.items.grid.grid_rows_by_docname[cdn]);
 		},
 

@@ -68,7 +68,7 @@ doctype_js = {
     "Payment Entry": "public/js/payment_entry.js", # Payment reversal out-of-period trigger button
     "Sales Invoice": "public/js/sales_invoice.js",
     "Credit Memo": "public/js/credit_memo.js",
-    "Material Request": "public/js/material_request.js",
+    "Material Request": ["public/js/procurement_dashboard.js", "public/js/material_request.js"],
     "Journal Entry": "public/js/journal_entry.js",
     "Purchase Receipt": ["public/js/procurement_items.js", "public/js/purchase_receipt.js"],
 }
@@ -138,6 +138,7 @@ doc_events = {
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
+            "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
         ],
     },
     "Process Statement Of Accounts": {
@@ -282,7 +283,10 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
-        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
+        "before_validate": [
+            "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
+            "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
+        ],
         "before_save": "cardmasters_app.cardmasters_app.api.purchase_receipt.warn_matching_purchase_orders",
     },
     "Delivery Note": {

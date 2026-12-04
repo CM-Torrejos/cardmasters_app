@@ -1,6 +1,17 @@
 frappe.ui.form.on('Material Request', {
 	refresh(frm) {
 		set_material_request_workflow_pill(frm);
+		render_material_request_procurement(frm);
+		if (frm.doc.docstatus === 1 && frm.doc.material_request_type === 'Manufacture'
+			&& frm.doc.status !== 'Stopped' && frappe.model.can_create('Purchase Order')) {
+			frm.add_custom_button(__('Purchase Order'), () => {
+				return frappe.new_doc('Purchase Order', {company: frm.doc.company}, po => {
+					po.__manufacture_request = frm.doc.name;
+					if (!po.items?.length) frappe.model.add_child(po, 'Purchase Order Item', 'items');
+					for (const row of po.items) row.material_request = frm.doc.name;
+				});
+			}, __('Create'));
+		}
 
 		if (frm.doc.docstatus === 1 && !['Stopped', 'Cancelled'].includes(frm.doc.status)
 			&& frappe.model.can_write('Material Request')) {
@@ -378,4 +389,21 @@ function with_doctype(doctype) {
 	return new Promise(resolve => {
 		frappe.model.with_doctype(doctype, resolve);
 	});
+}
+
+async function render_material_request_procurement(frm) {
+	const wrapper = frm.fields_dict.custom_procurement_progress?.$wrapper;
+	if (!wrapper) return;
+	const token = frm.__procurement_request = (frm.__procurement_request || 0) + 1;
+	const { progress_message, progress_card_styles, render_procurement_dashboard } = cardmasters.procurement;
+	if (frm.is_new()) {
+		wrapper.html(progress_message(__('Save this Material Request to view procurement.')));
+		return;
+	}
+	wrapper.html(progress_message(__('Loading procurement…')));
+	const groups = await frappe.xcall('cardmasters_app.cardmasters_app.api.material_request.get_procurement_progress',
+		{material_request: frm.doc.name}).catch(() => null);
+	if (token !== frm.__procurement_request) return;
+	wrapper.html(groups ? progress_card_styles() + render_procurement_dashboard(Object.entries(groups), 'Material Request')
+		: progress_message(__('Procurement information unavailable.')));
 }

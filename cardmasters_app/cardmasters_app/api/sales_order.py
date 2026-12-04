@@ -10,7 +10,13 @@ from cardmasters_app.cardmasters_app.services.particulars import prepare_particu
 def get_sales_order_procurement_progress(sales_order_name: str, include_materials: bool = False):
     sales_order = frappe.get_doc("Sales Order", sales_order_name)
     sales_order.check_permission("read")
-    item_codes = {row.item_code for row in sales_order.items if row.item_code}
+    return _procurement_progress(sales_order, include_materials)
+
+
+def _procurement_progress(request, include_materials):
+    is_sales_order = request.doctype == "Sales Order"
+    reference = "sales_order" if is_sales_order else "material_request"
+    item_codes = {row.item_code for row in request.items if row.item_code}
     if not item_codes:
         return {}
 
@@ -18,8 +24,8 @@ def get_sales_order_procurement_progress(sales_order_name: str, include_material
         "Item",
         filters={"name": ["in", sorted(item_codes)], "custom_procurement_service_item": 1},
         pluck="name",
-    ))
-    items_by_row = {row.name: row for row in sales_order.items}
+    )) if is_sales_order else set()
+    items_by_row = {row.name: row for row in request.items} if is_sales_order else {}
     can_read_orders = frappe.has_permission("Purchase Order", "read")
     can_read_receipts = frappe.has_permission("Purchase Receipt", "read")
     progress = {}
@@ -41,31 +47,34 @@ def get_sales_order_procurement_progress(sales_order_name: str, include_material
             "purchase_receipts": [] if can_read_receipts else None,
         })
 
-    for row in sales_order.items:
+    for row in request.items:
         if row.item_code in procurement_items:
             group(row.item_code, row.name, row.stock_uom)
     if not (can_read_orders or can_read_receipts) or (not progress and not include_materials):
         return progress
 
-    source_links = [["sales_order_item", "in", list(items_by_row)]]
+    source_links = [["sales_order_item", "in", list(items_by_row)]] if is_sales_order else []
     if include_materials:
-        source_links.append(["sales_order", "=", sales_order.name])
+        source_links.append([reference, "=", request.name])
+    link_fields = [reference, "sales_order_item"] if is_sales_order else [reference]
     linked_purchase_items = frappe.get_all(
         "Purchase Order Item",
         filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["!=", 2]},
         or_filters=source_links,
-        fields=["name", "parent", "sales_order", "sales_order_item", "item_code", "qty", "uom",
+        fields=["name", "parent", *link_fields, "item_code", "qty", "uom",
                 "stock_qty", "stock_uom", "received_qty", "conversion_factor", "schedule_date"],
         order_by="parent asc, idx asc",
     )
 
     def belongs(row, detail):
-        if row.sales_order and row.sales_order != sales_order.name:
+        if not is_sales_order:
+            return request.name == row.material_request
+        if row.sales_order and row.sales_order != request.name:
             return False
         source = items_by_row.get(detail)
         exact = source and source.item_code == row.item_code
         return bool((exact and (include_materials or row.item_code in procurement_items))
-                    or (include_materials and row.sales_order == sales_order.name))
+                    or (include_materials and row.sales_order == request.name))
 
     purchase_items = {row.name: row for row in linked_purchase_items if belongs(row, row.sales_order_item)}
     purchase_orders = (
@@ -101,7 +110,7 @@ def get_sales_order_procurement_progress(sales_order_name: str, include_material
         filters={"parenttype": "Purchase Receipt", "parentfield": "items"},
         or_filters=receipt_links,
         fields=[
-            "parent", "sales_order", "sales_order_item", "purchase_order", "purchase_order_item",
+            "parent", *link_fields, "purchase_order", "purchase_order_item",
             "item_code", "qty", "uom", "stock_uom", "stock_qty",
         ],
         order_by="parent asc, idx asc",
@@ -111,7 +120,7 @@ def get_sales_order_procurement_progress(sales_order_name: str, include_material
         receipt = receipts.get(row.parent)
         purchase_item = purchase_items.get(row.purchase_order_item)
         sales_item = row.sales_order_item or (purchase_item.sales_order_item if purchase_item else None)
-        inherited = purchase_item and purchase_item.item_code == row.item_code and not row.sales_order
+        inherited = purchase_item and purchase_item.item_code == row.item_code and not row.get(reference)
         if not receipt or not (belongs(row, sales_item) or (include_materials and inherited)):
             continue
 

@@ -20176,5 +20176,23 @@
   "translatable": 0,
   "unique": 0,
   "width": null
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Material Request",
+  "fieldname": "custom_procurement",
+  "fieldtype": "Tab Break",
+  "insert_after": "work_order",
+  "label": "Procurement",
+  "name": "Material Request-custom_procurement"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Material Request",
+  "fieldname": "custom_procurement_progress",
+  "fieldtype": "HTML",
+  "insert_after": "custom_procurement",
+  "label": "Procurement Progress",
+  "name": "Material Request-custom_procurement_progress"
  }
 ]

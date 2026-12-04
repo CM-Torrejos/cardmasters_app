@@ -128,7 +128,7 @@ def warn_matching_purchase_orders(doc, method=None):
 		return
 	rows = [
 		row for row in doc.items
-		if row.item_code and row.sales_order and not (row.purchase_order or row.purchase_order_item)
+		if row.item_code and not (row.purchase_order or row.purchase_order_item)
 	]
 	if not rows:
 		return
@@ -136,29 +136,37 @@ def warn_matching_purchase_orders(doc, method=None):
 	def link(doctype, name):
 		return f'<a href="{escape(get_url_to_form(doctype, name))}">{escape(name)}</a>'
 
+	# Each reference matches independently on mixed receipts.
 	keys = {}
-	for row in rows:
-		is_service = frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item")
-		if is_service and not row.sales_order_item:
+	matches = {}
+	for field in ("sales_order", "material_request"):
+		field_keys = {}
+		for row in rows:
+			reference = row.get(field)
+			if not reference:
+				continue
+			detail = None
+			if field == "sales_order" and frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
+				detail = row.sales_order_item
+				if not detail:
+					continue
+			key = (row.item_code, reference, detail)
+			field_keys[key] = set()
+			keys[(row.idx, field)] = key
+		if not field_keys:
 			continue
-		keys[row.idx] = (row.item_code, row.sales_order, row.sales_order_item if is_service else None)
-	if not keys:
-		return
-
-	matches = {key: set() for key in keys.values()}
-	for line in frappe.get_all(
-		"Purchase Order Item",
-		filters={
-			"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["<", 2],
-			"item_code": ["in", sorted({key[0] for key in matches})],
-			"sales_order": ["in", sorted({key[1] for key in matches})],
-		},
-		fields=["parent", "item_code", "sales_order", "sales_order_item"],
-	):
-		for detail in (None, line.sales_order_item):
-			key = (line.item_code, line.sales_order, detail)
-			if key in matches:
-				matches[key].add(line.parent)
+		references = sorted({key[1] for key in field_keys})
+		for line in frappe.get_all(
+			"Purchase Order Item",
+			filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["<", 2],
+			         "item_code": ["in", sorted({key[0] for key in field_keys})], field: ["in", references]},
+			fields=["parent", "item_code", "sales_order_item", field],
+		):
+			for detail in ((None, line.sales_order_item) if field == "sales_order" else (None,)):
+				key = (line.item_code, line.get(field), detail)
+				if key in field_keys:
+					field_keys[key].add(line.parent)
+		matches.update({(field, key): names for key, names in field_keys.items()})
 
 	names = set().union(*matches.values())
 	if not names:
@@ -171,17 +179,18 @@ def warn_matching_purchase_orders(doc, method=None):
 		)
 	}
 	table_rows = []
-	for idx, key in keys.items():
-		item_code, sales_order, _detail = key
+	for (idx, field), key in keys.items():
+		item_code, reference, _detail = key
+		doctype = "Sales Order" if field == "sales_order" else "Material Request"
 		order_links = [
 			f'<div>{link("Purchase Order", name)} <small class="text-muted">{escape(frappe._(orders[name]))}</small></div>'
-			for name in sorted(matches[key].intersection(orders))
+			for name in sorted(matches[(field, key)].intersection(orders))
 		]
 		if order_links:
 			row_label = frappe._("Row {0}").format(idx)
 			table_rows.append(
 				f'<tr><td>{link("Item", item_code)}'
-				f'<div class="small text-muted">{row_label} · {link("Sales Order", sales_order)}</div></td>'
+				f'<div class="small text-muted">{row_label} · {link(doctype, reference)}</div></td>'
 				f'<td>{"".join(order_links)}</td></tr>'
 			)
 	if table_rows:

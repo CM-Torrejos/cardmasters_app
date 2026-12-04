@@ -39,7 +39,7 @@ frappe.provide("cardmasters.procurement");
 		], rows, 'so-progress-procurement-table');
 	}
 
-	function render_procurement_dashboard(groups) {
+	function render_procurement_dashboard(groups, source_type = 'Sales Order') {
 		if (!groups.length) return progress_message(__('No procurement items or linked purchasing documents visible.'));
 		const sum = (docs, field) => docs.filter(d => d.docstatus === 1)
 			.reduce((total, d) => total + Number(d[field] || 0), 0);
@@ -62,7 +62,7 @@ frappe.provide("cardmasters.procurement");
 			const metric = (label, value, visible) => `<div><small class="text-muted">${label}</small>
 				<strong class="d-block">${visible ? quantity(value) : __('Unavailable')}</strong></div>`;
 			const details = source ? [__('SO Row #{0}', [source.idx]), strip_html(source.custom_particulars || '')]
-				.filter(Boolean).map(escape_progress_value).join(' · ') : __('Linked to Sales Order');
+				.filter(Boolean).map(escape_progress_value).join(' · ') : __('Linked to {0}', [__(source_type)]);
 			const history = orders.length || receipts.length ? `<details class="so-procurement-history">
 				<summary>${__('Purchasing documents')}</summary>${procurement_history(group)}</details>` : '';
 			return `<section class="so-progress-card"><div class="so-progress-card__meta">

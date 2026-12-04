@@ -88,3 +88,12 @@ def make_batched_material_transfer(source_name, target_doc=None):
         )
 
     return stock_entry
+
+
+@frappe.whitelist()
+def get_procurement_progress(material_request):
+    from cardmasters_app.cardmasters_app.api.sales_order import _procurement_progress
+
+    request = frappe.get_doc("Material Request", material_request)
+    request.check_permission("read")
+    return _procurement_progress(request, include_materials=True)

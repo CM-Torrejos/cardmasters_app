@@ -48,6 +48,7 @@ frappe.ui.form.on("Purchase Order", {
 
 frappe.ui.form.on("Purchase Order Item", {
 	items_add(frm, cdt, cdn) {
+		if (frm.doc.__manufacture_request) locals[cdt][cdn].material_request = frm.doc.__manufacture_request;
 		if (uses_subcontracted_services(frm)) {
 			locals[cdt][cdn].fg_item = frm.subcontracting_settings?.finished_good || null;
 		}

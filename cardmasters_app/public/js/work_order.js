@@ -594,24 +594,28 @@ async function render_work_order_procurement(frm) {
 	const request = frm.__procurement_request = (frm.__procurement_request || 0) + 1;
 	const sales_order = frm.doc.sales_order ||
 		(frm.doc.custom_document === 'Sales Order' && frm.doc.custom_document_id);
+	const material_request = frm.doc.material_request ||
+		(frm.doc.custom_document === 'Material Request' && frm.doc.custom_document_id);
 	const { progress_message, progress_card_styles, render_procurement_dashboard } = cardmasters.procurement;
-	if (!sales_order) {
-		wrapper.html(progress_message(__('Link a Sales Order to view procurement.')));
+	if (!sales_order && !material_request) {
+		wrapper.html(progress_message(__('Link a Sales Order or Material Request to view procurement.')));
 		return;
 	}
 	wrapper.html(progress_message(__('Loading procurement…')));
 	const groups = await frappe.xcall(
-		'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress',
-		{ sales_order_name: sales_order, include_materials: true }
+		sales_order ? 'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress'
+			: 'cardmasters_app.cardmasters_app.api.material_request.get_procurement_progress',
+		sales_order ? { sales_order_name: sales_order, include_materials: true } : { material_request }
 	).catch(() => null);
 	if (request !== frm.__procurement_request) return;
-	wrapper.html(groups ? progress_card_styles() + render_procurement_dashboard(Object.entries(groups))
+	wrapper.html(groups ? progress_card_styles() + render_procurement_dashboard(Object.entries(groups), sales_order ? 'Sales Order' : 'Material Request')
 		: progress_message(__('Procurement information unavailable.')));
 }
 
 frappe.ui.form.on('Work Order', {
 	refresh: render_work_order_procurement,
 	sales_order: render_work_order_procurement,
+	material_request: render_work_order_procurement,
 	custom_document: render_work_order_procurement,
 	custom_document_id: render_work_order_procurement,
 });
