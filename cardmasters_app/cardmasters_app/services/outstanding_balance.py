@@ -1,92 +1,96 @@
 import frappe
+from frappe.utils import flt
 
-def get_sales_order_outstanding(so_name):
-    """
-    Calculates the true outstanding amount for a Sales Order by preventing 
-    the double-counting of allocated advances.
-    """
-    if not so_name:
+
+def set_sales_order_amounts(order, method=None):
+    commercial_amount = None
+    if not order.is_new():
+        commercial_amount = frappe.db.get_value(
+            "Credit Memo", {"sales_order": order.name, "docstatus": 1}, "commercial_amount"
+        )
+    order.custom_commercial_amount = flt(
+        order.grand_total if commercial_amount is None else commercial_amount
+    )
+    order.custom_outstanding_balance = calculate_outstanding(order)
+
+
+def calculate_outstanding(order):
+    if order.status == "Closed":
         return 0
 
-    so = frappe.get_doc("Sales Order", so_name)
-    
-    # 1. Safely find all linked Sales Invoices via the Item table
-    linked_items = frappe.get_all(
-        "Sales Invoice Item",
-        filters={"sales_order": so_name, "docstatus": 1},
-        fields=["parent"]
+    if order.is_new():
+        return max(0, order.custom_commercial_amount - flt(order.advance_paid))
+
+    return existing_order_outstanding(
+        order.name, order.status, order.custom_commercial_amount, order.advance_paid
     )
-    invoice_names = list(set([item.parent for item in linked_items]))
 
-    total_billed = 0
-    total_invoice_outstanding = 0
+
+def existing_order_outstanding(name, status, commercial_amount, advance_paid):
+    if status == "Closed":
+        return 0
+
+    invoice_names = frappe.get_all(
+        "Sales Invoice Item",
+        filters={"sales_order": name, "docstatus": 1},
+        pluck="parent",
+        distinct=True,
+    )
+    paid_on_invoices = 0
     allocated_advances = 0
-
-    # 2. If invoices exist, tally their totals and applied advances
     if invoice_names:
         invoices = frappe.get_all(
             "Sales Invoice",
             filters={"name": ["in", invoice_names], "docstatus": 1},
-            fields=["name", "grand_total", "outstanding_amount"]
+            fields=["grand_total", "outstanding_amount"],
         )
-
-        for inv in invoices:
-            total_billed += inv.grand_total
-            total_invoice_outstanding += inv.outstanding_amount
-
-        # --- THE FIX ---
-        # Fetch advances linked to these specific invoices without forcing the Reference Type.
-        # This correctly captures the Payment Entries pulled in via "Get Advances".
+        paid_on_invoices = sum(inv.grand_total - inv.outstanding_amount for inv in invoices)
         advances = frappe.get_all(
             "Sales Invoice Advance",
-            filters={"parent": ["in", invoice_names]},
-            fields=["allocated_amount"]
+            filters={"parent": ["in", invoice_names], "docstatus": 1},
+            pluck="allocated_amount",
         )
-        allocated_advances = sum(adv.allocated_amount for adv in advances)
+        allocated_advances = sum(advances)
 
-    # 3. Calculate remaining unbilled value
-    unbilled_amount = max(0, so.grand_total - total_billed)
-    
-    # 4. Calculate advances still floating on the SO (not yet invoiced)
-    unallocated_advance = max(0, so.advance_paid - allocated_advances)
+    unallocated_advance = max(0, flt(advance_paid) - allocated_advances)
+    return max(0, commercial_amount - paid_on_invoices - unallocated_advance)
 
-    # 5. Final True Outstanding
-    outstanding_balance = unbilled_amount + total_invoice_outstanding - unallocated_advance
 
-    return outstanding_balance if outstanding_balance > 0 else 0
+def get_sales_order_outstanding(so_name):
+    if not so_name:
+        return 0
+    order = frappe.get_doc("Sales Order", so_name)
+    set_sales_order_amounts(order)
+    return order.custom_outstanding_balance
+
+
+def refresh_sales_order_amounts(so_name):
+    order = frappe.get_doc("Sales Order", so_name, for_update=True)
+    set_sales_order_amounts(order)
+    frappe.db.set_value("Sales Order", so_name, {
+        "custom_commercial_amount": order.custom_commercial_amount,
+        "custom_outstanding_balance": order.custom_outstanding_balance,
+    }, update_modified=False)
+
+
+def update_so_balance_on_invoice(doc, method):
+    for name in sorted({item.sales_order for item in doc.items if item.sales_order}):
+        refresh_sales_order_amounts(name)
 
 
 def update_so_balance_on_payment(doc, method):
-    """
-    Triggered by hooks (on_submit, on_cancel) for Payment Entry and Journal Entry.
-    """
-    if not doc.get("references"):
-        return  
+    if doc.doctype == "Journal Entry":
+        references = [(row.reference_type, row.reference_name) for row in doc.accounts]
+    else:
+        references = [(row.reference_doctype, row.reference_name) for row in doc.references]
 
-    sales_orders_to_update = set()
-
-    for ref in doc.get("references"):
-        # Catch Downpayments made directly against the Sales Order
-        if ref.reference_doctype == "Sales Order":
-            sales_orders_to_update.add(ref.reference_name)
-
-        # Catch Payments made against Sales Invoices
-        elif ref.reference_doctype == "Sales Invoice":
-            so_items = frappe.get_all(
-                "Sales Invoice Item",
-                filters={"parent": ref.reference_name, "sales_order": ["is", "set"]},
-                fields=["sales_order"]
-            )
-            for item in so_items:
-                sales_orders_to_update.add(item.sales_order)
-    
-    # Update each unique Sales Order found
-    for so_name in sales_orders_to_update:
-        try:
-            new_balance = get_sales_order_outstanding(so_name)
-            frappe.db.set_value("Sales Order", so_name, "custom_outstanding_balance", new_balance)
-        except Exception as e:
-            frappe.log_error(
-                message=f"Failed to update outstanding balance for SO {so_name}: {str(e)}", 
-                title="SO Balance Update Error"
-            )
+    orders = {name for doctype, name in references if doctype == "Sales Order" and name}
+    invoices = {name for doctype, name in references if doctype == "Sales Invoice" and name}
+    if invoices:
+        orders.update(frappe.get_all(
+            "Sales Invoice Item",
+            filters={"parent": ["in", sorted(invoices)], "sales_order": ["is", "set"]},
+            pluck="sales_order",
+        ))
+    for name in sorted(orders):
+        refresh_sales_order_amounts(name)

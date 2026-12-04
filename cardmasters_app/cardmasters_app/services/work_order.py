@@ -1,6 +1,8 @@
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, nowdate
+from frappe.utils import flt, nowdate
+
+from cardmasters_app.cardmasters_app.services.particulars import prepare_particulars
 
 
 EDITABLE_OPERATION_FIELDS = (
@@ -12,31 +14,6 @@ EDITABLE_OPERATION_FIELDS = (
     "time_in_mins",
     "batch_size",
 )
-
-PARENT_WORK_ORDER_FIELD = "custom_parent_work_order"
-
-
-def get_linked_stock_work_orders(docname):
-    if not docname:
-        frappe.throw(_("Work Order is required."))
-
-    parent_work_order = frappe.get_doc("Work Order", docname)
-    parent_work_order.check_permission("read")
-
-    return frappe.get_list(
-        "Work Order",
-        filters={PARENT_WORK_ORDER_FIELD: parent_work_order.name},
-        fields=[
-            "name",
-            "item_name",
-            "qty",
-            "status",
-            "workflow_state",
-            "custom_particulars",
-        ],
-        order_by="creation asc",
-    )
-
 
 def get_damages_and_returns_defaults(docname):
     if not docname:
@@ -179,209 +156,6 @@ def get_repack_damage_stock_entry_defaults(docname):
     }
 
 
-def can_bypass_workstation_leader_check():
-    return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
-
-
-def get_work_order_operation_workstations(doc):
-    workstations = []
-    for row in doc.get("operations") or []:
-        if row.workstation:
-            workstations.append(row.workstation)
-
-    return list(dict.fromkeys(workstations))
-
-
-def get_work_order_operation_workstations_by_hidden_state(doc, hidden):
-    workstations = []
-    for row in doc.get("operations") or []:
-        if row.workstation and cint(row.custom_workstation_hidden) == cint(hidden):
-            workstations.append(row.workstation)
-
-    return list(dict.fromkeys(workstations))
-
-
-def get_current_employee_workstations():
-    employee_name = frappe.db.get_value("Employee", {"user_id": frappe.session.user}, "name")
-    if not employee_name:
-        return {
-            "employee": None,
-            "workstations": [],
-            "message": _("No Employee record found for current user."),
-        }
-
-    employee = frappe.get_doc("Employee", employee_name)
-    workstations = []
-
-    workstation_leader_rows = employee.get("custom_workstation_leader")
-    if isinstance(workstation_leader_rows, list):
-        for row in workstation_leader_rows:
-            if row.get("workstation"):
-                workstations.append(row.workstation)
-    elif workstation_leader_rows:
-        workstation = frappe.db.get_value("Workstation Leader", workstation_leader_rows, "workstation")
-        if workstation:
-            workstations.append(workstation)
-
-    workstations = list(dict.fromkeys(workstations))
-
-    if not workstations:
-        return {
-            "employee": employee_name,
-            "workstations": [],
-            "message": _("You are not assigned as a workstation leader."),
-        }
-
-    return {
-        "employee": employee_name,
-        "workstations": workstations,
-    }
-
-
-def get_workstation_completion_options(docname, action=None):
-    if not docname:
-        frappe.throw(_("Work Order is required."))
-
-    doc = frappe.get_doc("Work Order", docname)
-    doc.check_permission("read")
-
-    if doc.docstatus != 1:
-        return {"can_show": False, "workstations": []}
-
-    target_hidden = None
-    if action == "complete":
-        target_hidden = 0
-    elif action == "undo":
-        target_hidden = 1
-
-    if target_hidden is None:
-        operation_workstations = get_work_order_operation_workstations(doc)
-    else:
-        operation_workstations = get_work_order_operation_workstations_by_hidden_state(doc, target_hidden)
-
-    completable_workstations = get_work_order_operation_workstations_by_hidden_state(doc, 0)
-    undoable_workstations = get_work_order_operation_workstations_by_hidden_state(doc, 1)
-
-    if can_bypass_workstation_leader_check():
-        all_accessible_workstations = get_work_order_operation_workstations(doc)
-        return {
-            "can_show": bool(operation_workstations),
-            "is_privileged": True,
-            "workstations": operation_workstations,
-            "prompt_required": len(all_accessible_workstations) > 1,
-            "can_complete": bool(completable_workstations),
-            "can_undo": bool(undoable_workstations),
-            "message": get_no_workstation_completion_options_message(action),
-        }
-
-    employee_workstations = get_current_employee_workstations()
-    if employee_workstations.get("message"):
-        return {
-            "can_show": False,
-            "workstations": [],
-            "message": employee_workstations.get("message"),
-        }
-
-    workstations = employee_workstations.get("workstations") or []
-    all_accessible_workstations = workstations
-    if target_hidden is not None:
-        workstations = [workstation for workstation in workstations if workstation in operation_workstations]
-
-    assigned_completable_workstations = [
-        workstation for workstation in employee_workstations.get("workstations") or []
-        if workstation in completable_workstations
-    ]
-    assigned_undoable_workstations = [
-        workstation for workstation in employee_workstations.get("workstations") or []
-        if workstation in undoable_workstations
-    ]
-
-    return {
-        "can_show": bool(workstations),
-        "is_privileged": False,
-        "workstations": workstations,
-        "prompt_required": len(all_accessible_workstations) > 1,
-        "can_complete": bool(assigned_completable_workstations),
-        "can_undo": bool(assigned_undoable_workstations),
-        "message": get_no_workstation_completion_options_message(action),
-    }
-
-
-def get_no_workstation_completion_options_message(action):
-    if action == "complete":
-        return _("No workstation responsibilities are currently available to mark complete.")
-    if action == "undo":
-        return _("No completed workstation responsibilities are currently available to undo.")
-    return None
-
-
-def validate_workstation_completion_access(doc, workstation):
-    if can_bypass_workstation_leader_check():
-        operation_workstations = get_work_order_operation_workstations(doc)
-        if workstation not in operation_workstations:
-            frappe.throw(_("No operations found for the selected workstation."))
-        return
-
-    employee_workstations = get_current_employee_workstations()
-    if not employee_workstations.get("employee"):
-        frappe.throw(_("No Employee record found for current user."))
-
-    assigned_workstations = employee_workstations.get("workstations") or []
-    if not assigned_workstations:
-        frappe.throw(_("You are not assigned as a workstation leader."))
-
-    if workstation not in assigned_workstations:
-        frappe.throw(_("You are not assigned as a workstation leader for {0}.").format(frappe.bold(workstation)))
-
-
-def set_workstation_jobs_hidden(docname, workstation, hidden, action_label):
-    if not docname:
-        frappe.throw(_("Work Order is required."))
-    if not workstation:
-        frappe.throw(_("Workstation is required."))
-
-    doc = frappe.get_doc("Work Order", docname)
-    doc.check_permission("read")
-    validate_workstation_completion_access(doc, workstation)
-
-    updated_count = 0
-    for row in doc.get("operations") or []:
-        if row.workstation == workstation and cint(row.custom_workstation_hidden) != cint(hidden):
-            row.custom_workstation_hidden = hidden
-            updated_count += 1
-
-    if not updated_count:
-        return {
-            "updated_count": 0,
-            "message": _("No operations found for the selected workstation."),
-        }
-
-    doc.flags.ignore_validate_update_after_submit = True
-    doc.save(ignore_permissions=True)
-    doc.add_comment(
-        "Edit",
-        text=_("{0} operation(s) for {1} {2} by {3}.").format(
-            cint(updated_count),
-            frappe.bold(workstation),
-            action_label,
-            frappe.bold(frappe.session.user),
-        ),
-    )
-
-    return {
-        "updated_count": cint(updated_count),
-        "workstation": workstation,
-    }
-
-
-def mark_workstation_jobs_complete(docname, workstation):
-    return set_workstation_jobs_hidden(docname, workstation, 1, _("hidden from workstation queue"))
-
-
-def undo_workstation_jobs_complete(docname, workstation):
-    return set_workstation_jobs_hidden(docname, workstation, 0, _("restored to workstation queue"))
-
-
 def update_work_order_operations(doc, operations):
     """Apply user-editable operation values without accepting child rows from another Work Order."""
     operations = frappe.parse_json(operations)
@@ -427,6 +201,12 @@ def update_work_order_operations(doc, operations):
             frappe.throw(_("Operation Time must be greater than 0 in row {0}.").format(index))
 
         row = existing_rows.get(values.operation_row_name) or doc.append("operations", {})
+        if "is_subcontracting_operation" in values:
+            row.is_subcontracting_operation = values.is_subcontracting_operation
+        elif row.operation != values.operation:
+            row.is_subcontracting_operation = frappe.get_cached_value(
+                "Operation", values.operation, "is_subcontracting_operation"
+            )
         for fieldname in EDITABLE_OPERATION_FIELDS:
             row.set(fieldname, values.get(fieldname))
         row.batch_size = flt(row.batch_size) or 1
@@ -527,7 +307,7 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
     else:
         frappe.db.set_value("Work Order", docname, {
             "custom_item_specifics": doc.custom_item_specifics,
-            "custom_particulars": doc.custom_particulars
+            "custom_particulars": prepare_particulars(doc, doc.custom_particulars)
         })
 
     # --- REFRESH & CACHE CLEAR ---

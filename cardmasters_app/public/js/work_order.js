@@ -178,7 +178,7 @@ frappe.ui.form.on('Work Order', {
                         {
                             label: 'Particulars',
                             fieldname: 'custom_particulars',
-                            fieldtype: 'Small Text',
+                            fieldtype: 'Text Editor',
                             default: frm.doc.custom_particulars
                         },
                         {
@@ -192,6 +192,7 @@ frappe.ui.form.on('Work Order', {
                             data: (frm.doc.operations || []).map(row => ({
                                 operation_row_name: row.name,
                                 operation: row.operation,
+                                is_subcontracting_operation: row.is_subcontracting_operation,
                                 workstation_type: row.workstation_type,
                                 workstation: row.workstation,
                                 sequence_id: row.sequence_id,
@@ -225,20 +226,29 @@ frappe.ui.form.on('Work Order', {
 
                                         if (!operation) {
                                             set_workstation(null);
+                                            row.is_subcontracting_operation = 0;
+                                            this.grid_row?.refresh_field('is_subcontracting_operation');
                                             return;
                                         }
 
                                         const r = await frappe.db.get_value(
                                             'Operation',
                                             operation,
-                                            'workstation'
+                                            ['workstation', 'is_subcontracting_operation']
                                         );
 
                                         // Ignore a stale response if the user changed the operation again.
                                         if (row.operation !== operation) return;
 
                                         set_workstation(r.message?.workstation);
+                                        row.is_subcontracting_operation = cint(r.message?.is_subcontracting_operation);
+                                        this.grid_row?.refresh_field('is_subcontracting_operation');
                                     }
+                                },
+                                {
+                                    label: __('Is Subcontracting Operation'),
+                                    fieldname: 'is_subcontracting_operation',
+                                    fieldtype: 'Check'
                                 },
                                 {
                                     label: __('Workstation Type'),
@@ -314,10 +324,8 @@ frappe.ui.form.on('Work Order', {
             frm.change_custom_button_type(__('Update Details'), null, 'primary');
         }
 
-		add_workstation_completion_button(frm);
-		add_make_to_stock_button(frm);
 		add_repack_damage_button(frm);
-		show_linked_stock_work_orders(frm);
+		add_sourcing_buttons(frm);
 		pull_material_request_details(frm);
 	},
 
@@ -393,6 +401,29 @@ var cardmasters_job_cards_disabled = function() {
 	return Boolean(Number(settings.disable_job_cards || 0));
 };
 
+var add_sourcing_buttons = function(frm) {
+	if (frm.is_new() || frm.doc.docstatus === 2) {
+		return;
+	}
+
+	const group = __('Sourcing');
+	const company = frm.doc.company;
+	if (frappe.model.can_create('Purchase Order')) {
+		frm.add_custom_button(__('Procure'), () => {
+			frappe.new_doc('Purchase Order', { company });
+		}, group);
+		frm.add_custom_button(__('Subcontract'), () => {
+			frappe.new_doc('Purchase Order', { company, is_subcontracted: 1, custom_work_order: frm.doc.name });
+		}, group);
+	}
+
+	if (frappe.model.can_create('Material Request')) {
+		frm.add_custom_button(__('Delegate'), () => {
+			frappe.new_doc('Material Request', { company, work_order: frm.doc.name });
+		}, group);
+	}
+};
+
 var add_damages_and_returns_button = function(frm) {
 	if (
 		frm.is_new() ||
@@ -404,7 +435,7 @@ var add_damages_and_returns_button = function(frm) {
 
 	const today = frappe.datetime.get_today();
 
-	frm.add_custom_button(__('Damages and Returns'), function() {
+	frm.add_custom_button(__('Log Damages'), function() {
 		frappe.new_doc('Damages and Returns', {
 			work_order: frm.doc.name,
 			date: today,
@@ -429,34 +460,6 @@ var filter_work_order_make_buttons = function(frm) {
 	}
 };
 
-var add_make_to_stock_button = function(frm) {
-	if (
-		frm.is_new() ||
-		frm.doc.docstatus === 2 ||
-		!frappe.model.can_create('Work Order')
-	) {
-		return;
-	}
-
-	frm.add_custom_button(__('Make to Stock'), function() {
-		frm.copy_doc(function(new_work_order) {
-			new_work_order.production_item = null;
-			new_work_order.item_name = null;
-			new_work_order.bom_no = null;
-			new_work_order.qty = null;
-			new_work_order.custom_customer = null;
-			new_work_order.sales_order = null;
-			new_work_order.sales_order_item = null;
-			new_work_order.custom_document = null;
-			new_work_order.custom_document_id = null;
-			new_work_order.custom_document_item_id = null;
-			new_work_order.custom_batch = null;
-			new_work_order.custom_production_type = 'Make to Stock';
-			new_work_order.custom_parent_work_order = frm.doc.name;
-		});
-	}, __('Link WO'));
-};
-
 var add_repack_damage_button = function(frm) {
 	if (
 		frm.is_new() ||
@@ -479,7 +482,7 @@ var add_repack_damage_button = function(frm) {
 				open_repack_damage_stock_entry(defaults);
 			}
 		});
-	}, __('Stock Entry'));
+	}, __('Options'));
 };
 
 var open_repack_damage_stock_entry = function(defaults) {
@@ -505,274 +508,6 @@ var open_repack_damage_stock_entry = function(defaults) {
 
 		frappe.set_route('Form', 'Stock Entry', stock_entry.name);
 	});
-};
-
-var show_linked_stock_work_orders = function(frm) {
-	if (frm.is_new() || !frm.doc.sales_order) {
-		return;
-	}
-
-	frappe.call({
-		method: 'cardmasters_app.cardmasters_app.api.work_order.get_linked_stock_work_orders',
-		args: {docname: frm.doc.name},
-		callback: function(r) {
-			const work_orders = r.message || [];
-			if (!work_orders.length) {
-				return;
-			}
-
-			const settings = frappe.boot.cardmasters_settings || {};
-			const concluded_states = (settings.wo_finished_items_workflow_state || [])
-				.map(row => row.workflow_state);
-			const in_production_status = settings.wo_in_production_status || 'In Production';
-
-			const rows = work_orders.map(function(work_order) {
-				const route = frappe.utils.get_form_link('Work Order', work_order.name);
-				let production_status = frappe.utils.escape_html(work_order.workflow_state || '');
-				if (concluded_states.includes(work_order.workflow_state)) {
-					production_status = `<span class="status-concluded">${__('Production Concluded')}</span>`;
-				} else if (work_order.workflow_state === in_production_status) {
-					production_status = frappe.utils.escape_html(in_production_status);
-				}
-
-				const consumption_status = work_order.status === 'Completed'
-					? __('Consumption entry submitted')
-					: __('No consumption entry submitted');
-
-				return `<tr>
-					<td><a href="${route}" target="_blank"><b>${frappe.utils.escape_html(work_order.name)}</b></a></td>
-					<td>${frappe.utils.escape_html(work_order.item_name || '')}</td>
-					<td>${format_number(work_order.qty || 0)}</td>
-					<td>${frappe.utils.escape_html(work_order.custom_particulars || '')}</td>
-					<td>${production_status}</td>
-					<td>${frappe.utils.escape_html(consumption_status)}</td>
-				</tr>`;
-			}).join('');
-
-			frm.dashboard.add_section(
-				`<style>
-					.custom-wo-table { table-layout: fixed; width: 100%; border-collapse: collapse; }
-					.custom-wo-table td, .custom-wo-table th {
-						white-space: normal !important;
-						word-wrap: break-word;
-						vertical-align: top;
-						padding: 10px 8px;
-						font-size: 0.9em;
-						border-bottom: 1px solid var(--border-color);
-					}
-					.status-concluded { color: var(--green-600, #28a745); font-weight: bold; }
-				</style>
-				<table class="table table-bordered custom-wo-table">
-					<thead><tr>
-						<th style="width: 12%;">${__('Work Order')}</th>
-						<th style="width: 18%;">${__('Item')}</th>
-						<th style="width: 8%;">${__('Qty')}</th>
-						<th style="width: 18%;">${__('Particulars')}</th>
-						<th style="width: 21%;">${__('Production Status')}</th>
-						<th style="width: 23%;">${__('Consumption')}</th>
-					</tr></thead>
-					<tbody>${rows}</tbody>
-				</table>`,
-				__('Linked Make-to-Stock Work Orders')
-			);
-		}
-	});
-};
-
-var add_workstation_completion_button = function(frm) {
-	if (frm.doc.docstatus !== 1) {
-		return;
-	}
-
-	frappe.call({
-		method: 'cardmasters_app.cardmasters_app.api.work_order.get_workstation_completion_options',
-		args: {
-			docname: frm.doc.name
-		},
-		callback: function(r) {
-			const result = r.message || {};
-
-			if (!result.can_show) {
-				return;
-			}
-
-			add_workstation_completion_action_buttons(frm, result);
-		}
-	});
-};
-
-var add_workstation_completion_action_buttons = function(frm, options) {
-	if (options.can_complete && !frm.custom_buttons[__('Mark Workstation Jobs Complete')]) {
-		frm.add_custom_button(__('Mark Workstation Jobs Complete'), function() {
-			mark_workstation_jobs_complete(frm);
-		}, __('Jobs'));
-	}
-
-	if (options.can_undo && !frm.custom_buttons[__('Undo Workstation Jobs Complete')]) {
-		frm.add_custom_button(__('Undo Workstation Jobs Complete'), function() {
-			undo_workstation_jobs_complete(frm);
-		}, __('Jobs'));
-	}
-};
-
-var mark_workstation_jobs_complete = function(frm) {
-	select_workstation_for_completion_action(frm, 'complete', confirm_mark_workstation_jobs_complete);
-};
-
-var undo_workstation_jobs_complete = function(frm) {
-	select_workstation_for_completion_action(frm, 'undo', confirm_undo_workstation_jobs_complete);
-};
-
-var select_workstation_for_completion_action = function(frm, action, confirmation_handler) {
-	frappe.call({
-		method: 'cardmasters_app.cardmasters_app.api.work_order.get_workstation_completion_options',
-		args: {
-			docname: frm.doc.name,
-			action: action
-		},
-		freeze: true,
-		freeze_message: __('Checking workstation assignments...'),
-		callback: function(r) {
-			const result = r.message || {};
-			const workstations = result.workstations || [];
-
-			if (!result.can_show) {
-				if (result.message) {
-					frappe.msgprint(__(result.message));
-				}
-				return;
-			}
-
-			if (!result.prompt_required && workstations.length === 1) {
-				confirmation_handler(frm, workstations[0]);
-				return;
-			}
-
-			show_workstation_selection_dialog(frm, workstations, confirmation_handler);
-		}
-	});
-};
-
-var show_workstation_selection_dialog = function(frm, workstations, confirmation_handler) {
-	let d = new frappe.ui.Dialog({
-		title: __('Select Workstation'),
-		fields: [
-			{
-				label: __('Workstation'),
-				fieldname: 'workstation',
-				fieldtype: 'Select',
-				options: workstations.join('\n'),
-				reqd: 1
-			}
-		],
-		primary_action_label: __('Select'),
-		primary_action(values) {
-			d.hide();
-			confirmation_handler(frm, values.workstation);
-		}
-	});
-
-	d.show();
-};
-
-var confirm_undo_workstation_jobs_complete = function(frm, workstation) {
-	let escaped_workstation = frappe.utils.escape_html(workstation);
-	let d = new frappe.ui.Dialog({
-		title: __('Confirm'),
-		fields: [
-			{
-				fieldtype: 'HTML',
-				options: `
-					<p>${__('Undo completion for all responsibilities for {0}?', [escaped_workstation])}</p>
-					<p>${__('This will show this Work Order again in the selected workstation queue.')}</p>
-				`
-			}
-		],
-		primary_action_label: __('Confirm'),
-		primary_action() {
-			d.hide();
-			frappe.call({
-				method: 'cardmasters_app.cardmasters_app.api.work_order.undo_workstation_jobs_complete',
-				args: {
-					docname: frm.doc.name,
-					workstation: workstation
-				},
-				freeze: true,
-				freeze_message: __('Undoing workstation jobs complete...'),
-				callback: function(r) {
-					const result = r.message || {};
-
-					if (!result.updated_count) {
-						frappe.msgprint(__('No operations found for the selected workstation.'));
-						return;
-					}
-
-					frm.reload_doc().then(() => {
-						frappe.msgprint(__('{0} operation(s) for {1} restored to workstation queue.', [
-							result.updated_count,
-							result.workstation || workstation
-						]));
-					});
-				}
-			});
-		},
-		secondary_action_label: __('Cancel'),
-		secondary_action() {
-			d.hide();
-		}
-	});
-
-	d.show();
-};
-
-var confirm_mark_workstation_jobs_complete = function(frm, workstation) {
-	let escaped_workstation = frappe.utils.escape_html(workstation);
-	let d = new frappe.ui.Dialog({
-		title: __('Confirm'),
-		fields: [
-			{
-				fieldtype: 'HTML',
-				options: `
-					<p>${__('Mark all responsibilities for {0} as complete?', [escaped_workstation])}</p>
-					<p>${__('This will hide this Work Order from the selected workstation queue.')}</p>
-				`
-			}
-		],
-		primary_action_label: __('Confirm'),
-		primary_action() {
-			d.hide();
-			frappe.call({
-				method: 'cardmasters_app.cardmasters_app.api.work_order.mark_workstation_jobs_complete',
-				args: {
-					docname: frm.doc.name,
-					workstation: workstation
-				},
-				freeze: true,
-				freeze_message: __('Marking workstation jobs complete...'),
-				callback: function(r) {
-					const result = r.message || {};
-
-					if (!result.updated_count) {
-						frappe.msgprint(__('No operations found for the selected workstation.'));
-						return;
-					}
-
-					frm.reload_doc().then(() => {
-						frappe.msgprint(__('{0} operation(s) for {1} marked complete.', [
-							result.updated_count,
-							result.workstation || workstation
-						]));
-					});
-				}
-			});
-		},
-		secondary_action_label: __('Cancel'),
-		secondary_action() {
-			d.hide();
-		}
-	});
-
-	d.show();
 };
 
 var pull_material_request_details = async function (frm) {
@@ -841,3 +576,14 @@ var pull_material_request_details = async function (frm) {
         console.error("Error fetching Material Request details:", e);
     }
 };
+
+frappe.ui.form.on('Work Order Operation', {
+	async operation(frm, cdt, cdn) {
+		const row = frappe.get_doc(cdt, cdn);
+		const operation = row.operation;
+		const result = operation && await frappe.db.get_value('Operation', operation, 'is_subcontracting_operation');
+		if (row.operation === operation) {
+			return frappe.model.set_value(cdt, cdn, 'is_subcontracting_operation', cint(result?.message?.is_subcontracting_operation));
+		}
+	},
+});

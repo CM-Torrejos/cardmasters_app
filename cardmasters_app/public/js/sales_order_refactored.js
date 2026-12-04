@@ -4,9 +4,6 @@
 	let PROJECT_THRESHOLD = 100000; 
 	let PROJECT_ITEMS = [];
 	
-	// For Color Mapping for Custom Pill
-	let WORKFLOW_COLOR_MAP = {};
-	
 	// For Custom Work Order Pill
 	let WO_CONCLUDED_STATES = [];
 	let WO_DRAFT_STATUS = 'Draft';
@@ -38,17 +35,7 @@
 					PROJECT_ITEMS = settings.project_items_table.map(row => row.item_code);
 				}
 				
-				// 5. Build the Custom Pill Color Map dynamically
-				if (settings.workflow_state_color_matrix) {
-					settings.workflow_state_color_matrix.forEach(row => {
-						if (row.workflow_state && row.color) {
-							let formatted_color = row.color.toLowerCase().replace(/\s+/g, '-');
-							WORKFLOW_COLOR_MAP[row.workflow_state] = formatted_color; 
-						}
-					});
-				}
-				
-				// 6. Hydrate Work Order Statuses
+				// 5. Hydrate Work Order Statuses
 				if (settings.wo_finished_items_workflow_state) {
 					WO_CONCLUDED_STATES = settings.wo_finished_items_workflow_state.map(row => row.workflow_state);
 				}
@@ -61,6 +48,10 @@
 
 		onload: function(frm) {
 			set_branch_from_current_user_employee(frm);
+
+			if (frm.is_new() && frm.doc.branch) {
+				set_company_address_from_branch(frm);
+			}
 		},
 		
 		refresh: function(frm) {
@@ -69,16 +60,28 @@
 			set_branch_from_current_user_employee(frm);
 			
 			// Set Secondary Status Pill
-			set_custom_pill(frm);
+			cardmasters.utils.set_workflow_state_pill(frm, frm.doc.workflow_state);
 			
 			// Render Work Order Progress HTML block
-			render_wo_html_block(frm);
+			render_sales_order_progress(frm);
 			
 			// Set Update Items Button
 			if (frappe.model.can_write("Sales Order")) {
 				set_update_items_button(frm);
+				if (!frm.is_new() && frm.doc.docstatus !== 2) {
+					frm.add_custom_button(__("Sync Deadlines"), () => sync_deadlines(frm), __("Actions"));
+				}
 			}
 			
+			if (frm.doc.docstatus === 1 && frappe.model.can_create('Purchase Receipt')) {
+				frm.add_custom_button(__('Purchase Receipt'), () => {
+					frappe.model.open_mapped_doc({
+						method: 'cardmasters_app.cardmasters_app.api.purchase_receipt.make_procurement_receipt',
+						frm
+					});
+				}, __('Create'));
+			}
+
 			// Set Complaint, Quotation, and Credit Memo
 			if (!frm.is_new() && !invalid_statuses.includes(frm.doc.status)) {
 				if (frappe.model.can_create('Stock Entry')) {
@@ -107,8 +110,7 @@
 		},
 		
 		workflow_state: function(frm) {
-			// This supposedly listen to changes to the status
-			set_custom_pill(frm);
+			cardmasters.utils.set_workflow_state_pill(frm, frm.doc.workflow_state);
 		},
 		
 		// Sales Channels
@@ -124,6 +126,10 @@
 		company: function(frm) {
 			render_customer_total_unpaid(frm);
 			render_customer_sales_order_outstanding(frm);
+
+			if (frm.doc.branch) {
+				setTimeout(() => set_company_address_from_branch(frm), 300);
+			}
 		},
 		
 		// Grant stuff
@@ -140,6 +146,10 @@
 		validate: function(frm) {
 			// If a project is already linked, proceed with save normally
 			validate_project(frm);
+		},
+
+		branch(frm) {
+			set_company_address_from_branch(frm);
 		}
 	});
 
@@ -153,11 +163,10 @@
             }
 
             // Check if particulars already has content (handles plain text & rich-text HTML)
-            let has_content = row.custom_particulars && 
-                row.custom_particulars.replace(/<[^>]*>/g, '').trim().length > 0;
+            const has_content = value => value && (/<img\b/i.test(value) || value.replace(/<[^>]*>/g, '').trim());
 
             // If particulars is NOT blank, protect existing text and do not overwrite
-            if (has_content) {
+            if (has_content(row.custom_particulars)) {
                 return;
             }
 
@@ -168,7 +177,7 @@
                         ? r.message.custom_particulars_template 
                         : '';
 
-                    if (template) {
+                    if (template && !has_content(row.custom_particulars)) {
                         frappe.model.set_value(cdt, cdn, 'custom_particulars', template);
                     }
                 });
@@ -203,38 +212,40 @@
 		}, __('Create'));
 	}
 	
-	function set_custom_pill(frm) {
-		// 1. SCOPE TO CURRENT FORM: This prevents the pill from bleeding into other pages
-		const $wrapper = frm.page.wrapper;
-		
-		// 2. Remove existing custom pill (within this wrapper only) to prevent duplicates
-		$wrapper.find('.custom-state-pill').remove();
-		
-		const state = frm.doc.workflow_state; 
-		if (!state) {
+	async function sync_deadlines(frm) {
+		if (frm.is_dirty()) {
+			frappe.msgprint(__("Save the Sales Order before syncing deadlines."));
 			return;
 		}
-		
-		// No more hardcoding. We pull straight from the database mapping.
-		// If the state isn't in the settings, it defaults to 'gray'
-		const color = WORKFLOW_COLOR_MAP[state] || 'gray';
-		
-		// Build pill (Added 'ml-2' for a slight left margin so it doesn't stick to the native pill)
-		const $pill = $('<span>')
-		.addClass(`indicator-pill no-indicator-dot whitespace-nowrap ml-2 custom-state-pill ${color}`)
-		.text(state);
-		
-		// 3. Find the native pill ONLY within this specific form's wrapper
-		const $native = $wrapper.find('span.indicator-pill.no-indicator-dot.whitespace-nowrap').first();
-		
-		if ($native.length) {
-			$native.after($pill);
-		} else {
-			// Fallback: append to title area of THIS specific wrapper
-			$wrapper.find('.page-head .title-area .flex').first().append($pill);
+
+		const sales_order = frm.doc.name;
+		const api = "cardmasters_app.cardmasters_app.api.sales_order";
+		const preview = await frappe.xcall(`${api}.get_deadline_sync_preview`, {sales_order});
+		if (!preview.documents.length) {
+			frappe.msgprint(__("No linked Artist Card or Work Order deadlines need updating."));
+			return;
 		}
+
+		const escape = frappe.utils.escape_html;
+		const date = frappe.datetime.str_to_user(preview.delivery_date);
+		const documents = preview.documents.map(({doctype, name, old_deadline}) => {
+			const old_date = old_deadline ? frappe.datetime.str_to_user(old_deadline.slice(0, 10)) : __("No deadline");
+			return `<li>${escape(__(doctype))} ${escape(name)} (${escape(old_date)})</li>`;
+		}).join("");
+		const message = `<p>${__("Are you sure you want to set the deadline to {0} for these documents?", [escape(date)])}</p>
+			<ul style="max-height: 16rem; overflow-y: auto;">${documents}</ul>`;
+
+		frappe.confirm(message, async () => {
+			const {message: count} = await frappe.call({
+				method: `${api}.sync_deadlines`,
+				args: {sales_order, preview: JSON.stringify(preview)},
+				freeze: true,
+				freeze_message: __("Syncing deadlines...")
+			});
+			frappe.show_alert({message: __("Updated deadlines on {0} document(s).", [count]), indicator: "green"});
+		});
 	}
-	
+
 	function set_update_items_button(frm) {
 		
 		let settings = frappe.boot.cardmasters_settings;
@@ -250,7 +261,16 @@
 			frm.remove_custom_button('Update Items'); 
 			
 			// 2. Add your own button with the exact same name
-			frm.add_custom_button('Update Items', () => {
+			frm.add_custom_button('Update Items', async () => {
+				const status = await frappe.xcall(
+					"cardmasters_app.cardmasters_app.services.sales_order_customer.customer_edit_status",
+					{sales_order: frm.doc.name}
+				);
+				if (status.customer !== frm.doc.customer) {
+					await frm.reload_doc();
+					frappe.msgprint(__("The customer changed. Open Update Items again."));
+					return;
+				}
 				
 				// --- NO MORE 'opts' --- 
 				// We hardcode the Sales Order specific parameters instead
@@ -305,7 +325,7 @@
 									args: {
 										item_code: this.value,
 										set_warehouse: frm.doc.set_warehouse,
-										customer: frm.doc.customer || frm.doc.party_name,
+										customer: dialog.get_value("new_customer") || frm.doc.customer,
 										currency: frm.doc.currency,
 										conversion_rate: frm.doc.conversion_rate,
 										price_list: frm.doc.selling_price_list,
@@ -375,13 +395,45 @@
 					{ fieldtype: "Float", fieldname: "qty", default: 0, read_only: 0, in_list_view: 1, label: __("Qty"), precision: get_precision("qty") },
 					{ fieldtype: "Currency", fieldname: "rate", options: "currency", default: 0, read_only: 0, in_list_view: 1, label: __("Rate"), precision: get_precision("rate") },
 					{ fieldtype: "Small Text", fieldname: "custom_item_specifics", in_list_view: 1, label: __("Item Specifics") },
-					{ fieldtype: "Text", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
+					{ fieldtype: "Text Editor", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
 				];
 				
+				let selected_customer = status.customer;
+				const detail_fields = [
+					["contact_person", __("Contact Person"), "Contact", "frappe.contacts.doctype.contact.contact.contact_query"],
+					["customer_address", __("Billing Address"), "Address", "frappe.contacts.doctype.address.address.address_query"],
+					["shipping_address_name", __("Shipping Address"), "Address", "frappe.contacts.doctype.address.address.address_query"]
+				];
+
 				let dialog = new frappe.ui.Dialog({
 					title: __("Update Items"),
 					size: "extra-large",
 					fields: [
+						...(status.locked ? [{
+							fieldtype: "HTML",
+							fieldname: "customer_lock_message",
+							options: __("Customer edit is permanently locked.")
+						}] : [{
+							fieldtype: "Link", fieldname: "new_customer", label: __("Customer"),
+							options: "Customer", default: status.customer, reqd: 1,
+							get_query: () => ({filters: {disabled: 0}}),
+							onchange: function () {
+								const customer = this.get_value();
+								if (customer === selected_customer) return;
+								selected_customer = customer;
+								for (const [fieldname] of detail_fields) {
+									dialog.set_value(fieldname, customer === status.customer
+										? status.customer_details[fieldname] : null);
+								}
+							}
+						}, ...detail_fields.map(([fieldname, label, options, query]) => ({
+							fieldtype: "Link", fieldname, label, options,
+							default: status.customer_details[fieldname],
+							get_query: () => ({
+								query,
+								filters: {link_doctype: "Customer", link_name: selected_customer || ""}
+							})
+						}))]),
 						{ fieldname: "trans_items", fieldtype: "Table", label: "Items", cannot_add_rows: cannot_add_row, in_place_edit: false, reqd: 1, data: dialog_data, get_data: () => { return dialog_data; }, fields: fields }
 					],
 					primary_action: function () {
@@ -398,9 +450,10 @@
 					},
 					
 					update_items: function () {
-						// const trans_items = this.get_values()["trans_items"].filter((item) => !!item.item_code);
+						const values = this.get_values();
+						if (!values) return;
 						
-						const trans_items = this.get_values()["trans_items"]
+						const trans_items = values.trans_items
 						.filter((item) => !!item.item_code)
 						.map((item) => {
 							// Strip leading and trailing whitespace exactly like your Python script does
@@ -413,6 +466,18 @@
 							item.price_list_rate = item.rate;
 							return item;
 						});
+						const customer = values.new_customer;
+						const customer_changed = !status.locked && customer && customer !== status.customer;
+						const customer_details = {};
+						if (!status.locked) {
+							for (const [fieldname] of detail_fields) {
+								const value = values[fieldname] || null;
+								const original = customer_changed ? null : status.customer_details[fieldname] || null;
+								if (value !== original) customer_details[fieldname] = value;
+							}
+						}
+						const details_changed = Object.keys(customer_details).length > 0;
+
 						// PHASE 3: Define final execution API (Helper Function)
 						const proceed_with_update = (project_name = null) => {
 							frappe.call({
@@ -423,7 +488,11 @@
 									trans_items: trans_items,
 									parent_doctype_name: frm.doc.name,
 									child_docname: child_docname,
-									new_project_name: project_name 
+									new_project_name: project_name,
+									new_customer: customer_changed ? customer : undefined,
+									expected_customer: customer_changed || details_changed ? status.customer : undefined,
+									customer_details: details_changed ? customer_details : undefined,
+									expected_modified: customer_changed || details_changed ? status.modified : undefined
 								},
 								callback: function () {
 									frm.reload_doc();
@@ -470,7 +539,14 @@
 							proceed_with_update();
 						};
 						
-						check_project_and_proceed();
+						if (customer_changed) {
+							frappe.confirm(
+								__("Apply this order’s PO, prices, taxes and payment terms to the selected customer? Blank billing, shipping and contact fields will use the selected customer’s defaults."),
+								check_project_and_proceed
+							);
+						} else {
+							check_project_and_proceed();
+						}
 					},
 					primary_action_label: __("Update"),
 				});
@@ -583,52 +659,79 @@
 		}, __("Create"));
 	}
 	
-	function render_wo_html_block(frm) {
+	async function render_sales_order_progress(frm) {
 		const render_id = frm.__so_progress_render_id = (frm.__so_progress_render_id || 0) + 1;
+		const summary = frm.fields_dict.custom_progress_summary?.$wrapper;
+		const backjobs = frm.fields_dict.custom_backjob_summary?.$wrapper;
 		if (frm.is_new()) {
+			summary?.empty();
+			backjobs?.empty();
 			return;
 		}
 
-		frappe.call({
-			method: 'frappe.client.get_list',
-			args: {
+		const sales_order_name = frm.doc.name;
+		const [work_orders, procurement] = await Promise.all([
+			frappe.xcall('frappe.client.get_list', {
 				doctype: 'Work Order',
-				filters: {
-					docstatus: ["!=", 2]
-				},
+				filters: { docstatus: ['!=', 2] },
 				or_filters: [
-					['Work Order', 'sales_order', '=', frm.doc.name],
-					['Work Order', 'custom_document_id', '=', frm.doc.name]
+					['Work Order', 'sales_order', '=', sales_order_name],
+					['Work Order', 'custom_document_id', '=', sales_order_name]
 				],
-				fields: ['name', 'workflow_state', 'item_name', 'status', 'qty', 'custom_item_specifics', 'custom_particulars', 'custom_bypass', 'sales_order_item', 'custom_document_id', 'custom_document_item_id', 'custom_production_type'],
-				limit: 0
-			},
-			callback: function(response) {
-				if (frm.__so_progress_render_id !== render_id) return;
-				const work_orders = response.message || [];
-				const standard_work_orders = work_orders.filter(wo => wo.custom_production_type !== 'Backjob');
-				const backjob_work_orders = work_orders.filter(wo => {
-					return wo.custom_production_type === 'Backjob' && wo.custom_document_id === frm.doc.name;
-				});
+				fields: ['name', 'workflow_state', 'status', 'qty', 'custom_bypass', 'sales_order_item',
+					'custom_document_id', 'custom_document_item_id', 'custom_production_type'],
+				limit_page_length: 0
+			}).catch(() => null),
+			frappe.xcall(
+				'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress',
+				{ sales_order_name }
+			).catch(() => null)
+		]);
+		if (frm.__so_progress_render_id !== render_id || frm.doc.name !== sales_order_name) return;
 
-				Promise.all([
-					new Promise(resolve => load_work_order_withdrawals(work_orders, resolve)),
-					load_sales_order_batch_delivery(frm.doc.name)
-				]).then(([withdrawals_by_work_order, batch_delivery_by_work_order]) => {
-					if (frm.__so_progress_render_id !== render_id) return;
-					render_work_order_cards(frm, {
-						fieldname: 'custom_progress_summary',
-						work_orders: standard_work_orders,
-						row_link_field: 'sales_order_item',
-						withdrawals_by_work_order,
-						batch_delivery_by_work_order,
-						show_all_items: true,
-						empty_message: __('No Work Order created')
-					});
-					render_backjob_html_block(frm, backjob_work_orders, withdrawals_by_work_order, batch_delivery_by_work_order);
-				});
-			}
-		});
+		const [withdrawals_by_work_order, batch_delivery_by_work_order] = await Promise.all([
+			new Promise(resolve => load_work_order_withdrawals(work_orders || [], resolve)),
+			work_orders?.length ? load_sales_order_batch_delivery(sales_order_name) : {}
+		]);
+		if (frm.__so_progress_render_id !== render_id || frm.doc.name !== sales_order_name) return;
+
+		const items = frm.doc.items || [];
+		const standard_work_orders = work_orders?.filter(wo => wo.custom_production_type !== 'Backjob') || [];
+		const backjob_work_orders = work_orders?.filter(wo =>
+			wo.custom_production_type === 'Backjob' && wo.custom_document_id === sales_order_name
+		) || [];
+		const work_order_items = new Set(standard_work_orders.map(wo => wo.sales_order_item));
+		const backjob_items = new Set(backjob_work_orders.map(wo => wo.custom_document_item_id));
+		const procurement_rows = new Map(Object.entries(procurement || {}));
+		const work_order_cards = render_work_order_cards(
+			items.filter(item => !procurement_rows.has(item.name) || work_order_items.has(item.name)),
+			standard_work_orders, 'sales_order_item', withdrawals_by_work_order,
+			batch_delivery_by_work_order, procurement_rows
+		);
+		const backjob_cards = render_work_order_cards(
+			items.filter(item => backjob_items.has(item.name)),
+			backjob_work_orders, 'custom_document_item_id', withdrawals_by_work_order,
+			batch_delivery_by_work_order
+		);
+		const procurement_cards = render_procurement_cards(items, procurement_rows);
+		const styles = progress_card_styles();
+		let summary_html = styles + render_progress_section(
+			__('Work Order Progress'), work_orders
+				? work_order_cards || progress_message(__('No Work Order progress to show.'))
+				: progress_message(__('Work Order progress unavailable.'))
+		);
+		if (procurement_cards || !procurement) {
+			summary_html += render_progress_section(
+				__('Procurement Progress'), procurement_cards || progress_message(__('Procurement progress unavailable.')), true
+			);
+		}
+		summary?.html(summary_html);
+		backjobs?.html(styles + render_progress_section(
+			__('Backjobs'), work_orders
+				? backjob_cards || progress_message(__('No Backjob Work Orders found.'))
+				: progress_message(__('Backjob progress unavailable.')),
+			true
+		));
 	}
 
 	function load_sales_order_batch_delivery(sales_order_name) {
@@ -679,80 +782,111 @@
 		});
 	}
 
-	function render_backjob_html_block(frm, backjob_work_orders, withdrawals_by_work_order, batch_delivery_by_work_order) {
-		render_work_order_cards(frm, {
-			fieldname: 'custom_backjob_summary',
-			work_orders: backjob_work_orders,
-			row_link_field: 'custom_document_item_id',
-			withdrawals_by_work_order,
-			batch_delivery_by_work_order,
-			show_all_items: false,
-			global_empty_message: __('No Backjob Work Orders found.')
-		});
+	function render_progress_section(title, content, divider = false) {
+		return `<section class="so-progress-section ${divider ? 'so-progress-section--divider' : ''}">
+			<h4>${title}</h4>
+			${content}
+		</section>`;
 	}
 
-	function render_work_order_cards(frm, options) {
-		const field = frm.fields_dict[options.fieldname];
-		if (!field) return;
+	function progress_message(message) {
+		return `<p class="so-progress-empty">${message}</p>`;
+	}
 
-		const safe = value => frappe.utils.escape_html(String(value ?? ''));
-		const items = options.show_all_items
-			? (frm.doc.items || [])
-			: (frm.doc.items || []).filter(item => options.work_orders.some(wo => wo[options.row_link_field] === item.name));
-
-		if (!items.length && options.global_empty_message) {
-			field.$wrapper.html(`<div class="text-muted wo-global-empty">${options.global_empty_message}</div>`);
-			return;
-		}
-
-		let html = `${work_order_card_styles()}`;
-		items.forEach(so_item => {
-			const linked_work_orders = options.work_orders.filter(wo => wo[options.row_link_field] === so_item.name);
+	function render_work_order_cards(
+		items, work_orders, row_link_field, withdrawals_by_work_order, batch_delivery_by_work_order, procurement_rows
+	) {
+		return items.map(so_item => {
+			const linked_work_orders = work_orders.filter(wo => wo[row_link_field] === so_item.name);
 			const total_work_order_qty = linked_work_orders.reduce((total, wo) => total + Number(wo.qty || 0), 0);
-
-			html += `
-				<section class="so-progress-card">
-					<div class="so-progress-card__meta">
-						<div class="so-progress-card__row">${__('SO Row #')}: ${safe(so_item.idx)}</div>
-						<div class="so-progress-card__item">${__('Item Code')}: ${safe(so_item.item_code)}: ${safe(so_item.item_name)}</div>
-						<div class="so-progress-card__particulars"><span>${__('Particulars')}:</span> ${safe(so_item.custom_particulars)}</div>
-						<div class="so-progress-card__quantity">${__('Quantity')}: ${safe(so_item.qty)}</div>
-					</div>
-					<div class="so-progress-card__table-wrap">
-						<table class="so-progress-wo-table">
-							<thead><tr>
-								<th>${__('Work Order')}</th>
-								<th class="text-right">${__('Qty')}</th>
-								<th>${__('Production Status')}</th>
-								<th>${__('Withdrawals')}</th>
-								<th>${__('Consumption Status')}</th>
-								<th>${__('Delivery Status')}</th>
-							</tr></thead><tbody>`;
-
-			linked_work_orders.forEach(wo => {
-				const wo_name = safe(wo.name);
-				html += `
+			let rows = linked_work_orders.map(wo => `
 					<tr>
-						<td><a href="/app/work-order/${encodeURIComponent(wo.name)}" target="_blank"><strong>${wo_name}</strong></a></td>
-						<td class="text-right">${safe(wo.qty)}</td>
-						<td>${get_work_order_production_status(wo, safe)}</td>
-						<td>${render_withdrawal_links(options.withdrawals_by_work_order[wo.name] || [], safe)}</td>
-						<td>${safe(wo.status === 'Completed' ? __('Consumption entry submitted') : __('No consumption entry submitted'))}</td>
-						<td class="so-progress-delivery">${safe(get_work_order_delivery_status(wo, options.batch_delivery_by_work_order))}</td>
-					</tr>`;
-			});
+						<td><a href="/app/work-order/${encodeURIComponent(wo.name)}" target="_blank"><strong>${escape_progress_value(wo.name)}</strong></a></td>
+						<td class="text-right">${escape_progress_value(wo.qty)}</td>
+						<td>${get_work_order_production_status(wo, escape_progress_value)}</td>
+						<td>${render_withdrawal_links(withdrawals_by_work_order[wo.name] || [], escape_progress_value)}</td>
+						<td>${wo.status === 'Completed' ? __('Consumption entry submitted') : __('No consumption entry submitted')}</td>
+						<td class="so-progress-delivery">${escape_progress_value(get_work_order_delivery_status(wo, batch_delivery_by_work_order))}</td>
+					</tr>`).join('');
 
 			if (!linked_work_orders.length) {
-				html += `<tr class="so-progress-empty"><td colspan="6">${options.empty_message}</td></tr>`;
-			} else if (options.show_all_items && Number(so_item.qty || 0) > total_work_order_qty) {
+				rows += `<tr class="so-progress-empty"><td colspan="6">${__('No Work Order created')}</td></tr>`;
+			} else if (procurement_rows && !procurement_rows.has(so_item.name) && Number(so_item.qty || 0) > total_work_order_qty) {
 				const remaining_qty = Number(so_item.qty || 0) - total_work_order_qty;
-				html += `<tr class="so-progress-empty"><td colspan="6">${__('No Work Order created for remaining quantity')}: ${safe(remaining_qty)}</td></tr>`;
+				rows += `<tr class="so-progress-empty"><td colspan="6">${__('No Work Order created for remaining quantity')}: ${escape_progress_value(remaining_qty)}</td></tr>`;
 			}
 
-			html += '</tbody></table></div></section>';
-		});
+			return render_progress_card(so_item, [
+				__('Work Order'), __('Qty'), __('Production Status'), __('Withdrawals'),
+				__('Consumption Status'), __('Delivery Status')
+			], rows, 'so-progress-wo-table');
+		}).join('');
+	}
 
-		field.$wrapper.html(html);
+	function render_procurement_cards(items, procurement_rows) {
+		return items.filter(item => procurement_rows.has(item.name)).map(item => {
+			const { purchase_orders, purchase_receipts } = procurement_rows.get(item.name);
+			const no_order = purchase_orders === null ? __('Purchase Orders unavailable') : __('No Purchase Order linked');
+			const no_receipt = purchase_receipts === null ? __('Purchase Receipts unavailable') : __('No Purchase Receipt linked');
+			const order_rows = (purchase_orders || []).map(order => {
+				const receipts = order.receipts.length ? order.receipts : [null];
+				return receipts.map((receipt, index) => `<tr>
+					${index === 0 ? `
+						<td rowspan="${receipts.length}">${render_procurement_document(order, 'purchase-order', order.schedule_date, __('Due {0}'))}</td>
+						<td rowspan="${receipts.length}" class="text-right">${procurement_quantity(order)}</td>` : ''}
+					<td>${receipt ? render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}')) : progress_message(no_receipt)}</td>
+					<td class="text-right">${receipt ? procurement_quantity(receipt) : ''}</td>
+					<td>${escape_progress_value(receipt?.supplier_name || order.supplier_name)}</td>
+				</tr>`).join('');
+			}).join('');
+			const receipt_rows = (purchase_receipts || []).map(receipt => `<tr>
+				<td>${progress_message(receipt.is_direct ? __('Direct receipt') : __('Purchase Order unavailable'))}</td>
+				<td></td>
+				<td>${render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}'))}</td>
+				<td class="text-right">${procurement_quantity(receipt)}</td>
+				<td>${escape_progress_value(receipt.supplier_name)}</td>
+			</tr>`).join('');
+			const rows = order_rows + receipt_rows || `<tr>
+				<td>${progress_message(no_order)}</td><td></td>
+				<td>${progress_message(no_receipt)}</td><td></td><td></td>
+			</tr>`;
+			return render_progress_card(item, [
+				__('Purchase Order'), __('Ordered Qty'), __('Purchase Receipt'), __('Accepted Qty'), __('Supplier')
+			], rows, 'so-progress-procurement-table');
+		}).join('');
+	}
+
+	function render_procurement_document(doc, route, date, date_label) {
+		const details = [doc.status ? __(doc.status) : '', date ? date_label.replace('{0}', frappe.datetime.str_to_user(date)) : '']
+			.filter(Boolean).map(escape_progress_value).join(' · ');
+		return `<a href="/app/${route}/${encodeURIComponent(doc.name)}" target="_blank"><strong>${escape_progress_value(doc.name)}</strong></a>
+			<div class="text-muted small">${details}</div>`;
+	}
+
+	function procurement_quantity(doc) {
+		return escape_progress_value([doc.qty, doc.uom].filter(value => value != null && value !== '').join(' '));
+	}
+
+	function escape_progress_value(value) {
+		return frappe.utils.escape_html(String(value ?? ''));
+	}
+
+	function render_progress_card(item, headings, rows, table_class) {
+		const safe = escape_progress_value;
+		return `<section class="so-progress-card">
+			<div class="so-progress-card__meta">
+				<div class="so-progress-card__row">${__('SO Row #')}: ${safe(item.idx)}</div>
+				<div class="so-progress-card__item">${__('Item Code')}: ${safe(item.item_code)}: ${safe(item.item_name)}</div>
+				<div class="so-progress-card__particulars"><span>${__('Particulars')}:</span> ${safe(strip_html((item.custom_particulars || '').replace(/<img\b[^>]*>/gi, () => __('[Image]'))))}</div>
+				<div class="so-progress-card__quantity">${__('Quantity')}: ${safe(item.qty)}</div>
+			</div>
+			<div class="so-progress-card__table-wrap">
+				<table class="so-progress-table ${table_class}">
+					<thead><tr>${headings.map(heading => `<th>${heading}</th>`).join('')}</tr></thead>
+					<tbody>${rows}</tbody>
+				</table>
+			</div>
+		</section>`;
 	}
 
 	function get_work_order_production_status(wo, safe) {
@@ -790,9 +924,11 @@
 		}).join('');
 	}
 
-	function work_order_card_styles() {
+	function progress_card_styles() {
 		return `
 			<style>
+				.so-progress-section > h4 { margin: 0 0 14px; }
+				.so-progress-section--divider { border-top: 2px solid var(--border-color); margin-top: 24px; padding-top: 18px; }
 				.so-progress-card { border: 1px solid var(--border-color); border-radius: var(--border-radius-md, 8px); margin: 0 0 18px; overflow: hidden; background: var(--card-bg, var(--fg-color)); }
 				.so-progress-card__meta { padding: 14px 16px; border-bottom: 1px solid var(--border-color); background: var(--subtle-fg, var(--control-bg)); }
 				.so-progress-card__meta > div + div { margin-top: 7px; }
@@ -801,26 +937,27 @@
 				.so-progress-card__particulars { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-color); }
 				.so-progress-card__particulars span, .so-progress-card__quantity { color: var(--text-muted); }
 				.so-progress-card__table-wrap { overflow-x: auto; }
-				.so-progress-wo-table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin: 0; }
-				.so-progress-wo-table th, .so-progress-wo-table td { padding: 9px 10px; vertical-align: top; text-align: left; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--border-color); }
-				.so-progress-wo-table th { color: var(--text-muted); background: var(--subtle-fg, var(--control-bg)); font-size: var(--text-xs); font-weight: 600; }
+				.so-progress-table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin: 0; }
+				.so-progress-table th, .so-progress-table td { padding: 9px 10px; vertical-align: top; text-align: left; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--border-color); }
+				.so-progress-table th { color: var(--text-muted); background: var(--subtle-fg, var(--control-bg)); font-size: var(--text-xs); font-weight: 600; }
 				.so-progress-wo-table th:nth-child(1) { width: 17%; }
 				.so-progress-wo-table th:nth-child(2) { width: 7%; }
 				.so-progress-wo-table th:nth-child(3) { width: 19%; }
 				.so-progress-wo-table th:nth-child(4) { width: 18%; }
 				.so-progress-wo-table th:nth-child(5) { width: 21%; }
 				.so-progress-wo-table th:nth-child(6) { width: 18%; }
-				.so-progress-wo-table tbody tr:last-child td { border-bottom: 0; }
-				.so-progress-wo-table .text-right { text-align: right; }
+				.so-progress-procurement-table th:nth-child(1), .so-progress-procurement-table th:nth-child(3) { width: 28%; }
+				.so-progress-procurement-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { width: 12%; }
+				.so-progress-table tbody tr:last-child td { border-bottom: 0; }
+				.so-progress-table .text-right, .so-progress-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { text-align: right; }
 				.so-progress-wo-table .so-progress-delivery { white-space: pre-line; }
 				.so-progress-withdrawal { display: block; width: fit-content; max-width: 100%; }
 				.so-progress-withdrawal + .so-progress-withdrawal { margin-top: 3px; }
-				.so-progress-empty, .wo-global-empty { color: var(--text-muted); font-style: italic; }
-				.wo-global-empty { padding: 12px 0; }
+				.so-progress-empty { color: var(--text-muted); font-style: italic; margin: 0; }
 				.status-concluded { color: var(--green-600, #28a745); font-weight: 600; }
 				@media (max-width: 767px) {
 					.so-progress-card__meta { padding: 12px; }
-					.so-progress-wo-table th, .so-progress-wo-table td { padding: 8px; }
+					.so-progress-table th, .so-progress-table td { padding: 8px; }
 				}
 			</style>`;
 	}
@@ -1075,4 +1212,26 @@
 		
 		return item_amount >= PROJECT_THRESHOLD;
 	}
+
+	function set_company_address_from_branch(frm) {
+		if (frm.doc.docstatus === 1) {
+			return;
+		}
+
+		if (!frm.doc.branch) {
+			frm.set_value("company_address", "");
+			frm.set_value("company_address_display", "");
+			return;
+		}
+
+		frappe.db.get_value("Branch", frm.doc.branch, "custom_address", (r) => {
+			if (r && r.custom_address) {
+				frm.set_value("company_address", r.custom_address);
+			} else {
+				frm.set_value("company_address", "");
+				frm.set_value("company_address_display", "");
+			}
+		});
+	}
+
 })();

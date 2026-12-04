@@ -1,5 +1,7 @@
 frappe.ui.form.on('Material Request', {
 	refresh(frm) {
+		set_material_request_workflow_pill(frm);
+
 		if (frm.doc.docstatus === 1 && !['Stopped', 'Cancelled'].includes(frm.doc.status)
 			&& frappe.model.can_write('Material Request')) {
 			frm.add_custom_button(__('Update Details'), () => show_material_request_update_details(frm));
@@ -34,8 +36,14 @@ frappe.ui.form.on('Material Request', {
 			frm.page.remove_inner_button(__('Work Order'), __('Create'));
 			add_material_request_work_order_button(frm);
 		}, 100);
-	}
+	},
+	workflow_state: set_material_request_workflow_pill
 });
+
+function set_material_request_workflow_pill(frm) {
+	const state_field = frappe.workflow.get_state_fieldname(frm.doctype) || 'workflow_state';
+	cardmasters.utils.set_workflow_state_pill(frm, frm.doc[state_field]);
+}
 
 function show_material_request_update_details(frm) {
 	if (frm.is_dirty()) {
@@ -134,7 +142,7 @@ function show_material_request_update_details(frm) {
 					get_query: () => ({ filters: { company: frm.doc.company, is_group: 0 } })
 				})),
 				{ fieldname: 'custom_item_specifics', fieldtype: 'Small Text', label: __('Item Specifics'), in_list_view: 1 },
-				{ fieldname: 'custom_particulars', fieldtype: 'Text', label: __('Particulars'), in_list_view: 1 }
+				{ fieldname: 'custom_particulars', fieldtype: 'Text Editor', label: __('Particulars'), in_list_view: 1 }
 			]
 		}],
 		primary_action_label: __('Update'),

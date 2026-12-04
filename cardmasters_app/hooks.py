@@ -42,6 +42,8 @@ fixtures = [
 
 # Client Scripts mapping per DocType
 doctype_js = {
+    "Subcontracting Order": "public/js/subcontracting_order.js",
+    "Purchase Order": "public/js/purchase_order.js",
     "Process Statement Of Accounts": "public/js/process_statement_of_accounts.js",
     "Customer": "public/js/customer.js",
     "Sales Order": [
@@ -73,6 +75,7 @@ doctype_js = {
 
 # Override core classes for custom calculations and accounting entry injections
 override_doctype_class = {
+    "Sales Order": "cardmasters_app.cardmasters_app.overrides.sales_order.CustomSalesOrder",
     "Scheduled Job Type": "cardmasters_app.cardmasters_app.overrides.scheduled_job_type.CustomScheduledJobType",
     "Workspace": "cardmasters_app.cardmasters_app.overrides.workspace.CustomWorkspace",
     "Work Order": "cardmasters_app.cardmasters_app.overrides.work_order.CustomWorkOrder",
@@ -85,6 +88,7 @@ app_include_js = [
     "/assets/cardmasters_app/js/notification_badge.js",
     "/assets/cardmasters_app/js/soa_preview.js",
     "/assets/cardmasters_app/js/utils.js",
+    "/assets/cardmasters_app/js/workflow_cancel_confirmation.js",
     "/assets/cardmasters_app/js/workspace_filter_routes.js", # Preserve filter DocTypes in workspace links
     "/assets/cardmasters_app/js/workspace_card_filters.js",
     "/assets/cardmasters_app/js/address_contact_quick_entry_patch.js", # Address patching
@@ -98,7 +102,43 @@ app_include_css = [
 ]
 
 # Server-side document hooks and handlers
+override_doctype_dashboards = {"Work Order": "cardmasters_app.cardmasters_app.services.subcontracting_progress.work_order_dashboard"}
+
 doc_events = {
+    "*": {
+        "on_change": "cardmasters_app.cardmasters_app.services.sales_order_customer.record_downstream_document",
+        "on_trash": "cardmasters_app.cardmasters_app.services.sales_order_customer.record_downstream_document",
+    },
+    "Batch": {
+        "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
+        "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_batch_from_order_items",
+    },
+    "Subcontracting Order": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+        "on_update": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "on_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "after_delete": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
+        "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
+        "validate": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.validate_item_batches",
+    },
+    "Subcontracting Receipt": {
+        "before_submit": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+            "cardmasters_app.cardmasters_app.services.batch_handler.assign_subcontracting_receipt_batches",
+        ],
+        "before_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+        "on_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+    },
+    "Purchase Order": {
+        "before_validate": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+            "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
+        ],
+    },
     "Process Statement Of Accounts": {
         "validate": "cardmasters_app.cardmasters_app.services.soa_templates.validate_statement"
     },
@@ -120,6 +160,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.sales_order_state_transition" # Transition SO state to "Begin Production" 
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.start_production_from_operation_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.revert_production_to_not_started",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.complete_operations_on_workflow_transition"
@@ -131,13 +172,14 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.work_order_workflow_trigger" # Revert workflow status if cancelled
         ],
         "validate": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.validate_so_workflow_state", # Block if parent SO is 'Pending'
             "cardmasters_app.cardmasters_app.services.batch_handler.autofill_work_order_batch_source_fields" # Fill draft batch source fields
         ]
     },
     "Stock Entry": {
         "before_validate": [
-            "cardmasters_app.cardmasters_app.services.batch_handler.restore_material_request_batch_on_amendment",
+            "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.apply_material_request_reason_account"
         ],
         "validate": [
@@ -148,6 +190,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.doctype.withdrawal.withdrawal.before_cancel_generated_transfer"
         ],
         "on_submit": [
+            "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_received_date_on_population" # Timestamp batch receive date
         ],
         "on_cancel": [
@@ -158,10 +201,13 @@ doc_events = {
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_no_for_fg_on_manufacture_entry" # Assign WO batch to FG row
         ],
         "before_submit": [
+            "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.validate_and_adjust_fg_completed_qty"
         ]
     },
     "Artist Card": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
         "before_save": [
             "cardmasters_app.cardmasters_app.event_handlers.artist_card.calculate_time_difference" # Time evaluation calculation
         ],
@@ -174,6 +220,9 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation"
         ]
     },
+    "Material Request": {
+        "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
+    },
     "Sales Order": {
         "before_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_payment_requirements.validate_payment_requirements",
@@ -184,6 +233,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow"
         ],
         "validate": [
+            "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.set_branch_from_creator_employee",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.sync_item_branches_with_header",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_alias_on_facebook_channel",
@@ -193,6 +243,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
         "after_insert": "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging", # Condition-based auto-tagging
+        "on_update": "cardmasters_app.cardmasters_app.services.sales_order_workflow.complete_production_without_work_orders",
         'on_update_after_submit': [
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields
@@ -213,6 +264,7 @@ doc_events = {
         ],
         "before_update_after_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
+            "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_update_on_submitted_doc" # Sync grant ledger updates retroactively
         ]
     },
@@ -229,7 +281,11 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation"
         ]
     },
+    "Purchase Receipt": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches"
+    },
     "Delivery Note": {
+        "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
         "validate": [
             "cardmasters_app.cardmasters_app.api.return_processing.enforce_return_master_warehouse", # Receive Sales Returns into Cardmasters return warehouse
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_no_for_delivery_note" # Automatically query and assign matches
@@ -237,6 +293,10 @@ doc_events = {
         "before_submit": [
             "cardmasters_app.cardmasters_app.api.return_processing.enforce_return_master_warehouse" # Server-side enforcement before stock ledger posting
         ]
+    },
+    "Sales Invoice": {
+        "on_submit": "cardmasters_app.cardmasters_app.services.outstanding_balance.update_so_balance_on_invoice",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.outstanding_balance.update_so_balance_on_invoice",
     },
     "Payment Entry": {
         "on_submit": "cardmasters_app.cardmasters_app.services.outstanding_balance.update_so_balance_on_payment", # Recalculate true outstanding
@@ -267,6 +327,7 @@ doc_events = {
 }
 
 override_whitelisted_methods = {
+    "erpnext.stock.doctype.material_request.material_request.make_stock_entry": "cardmasters_app.cardmasters_app.api.stock_entry_sources.make_request_stock_entry",
     "frappe.model.workflow.apply_workflow": "cardmasters_app.cardmasters_app.services.sales_order_workflow.apply_manual_workflow",
     "erpnext.accounts.doctype.process_statement_of_accounts.process_statement_of_accounts.download_statements": "cardmasters_app.cardmasters_app.services.soa_templates.download_statements",
     "erpnext.accounts.doctype.process_statement_of_accounts.process_statement_of_accounts.send_emails": "cardmasters_app.cardmasters_app.services.soa_templates.send_emails",

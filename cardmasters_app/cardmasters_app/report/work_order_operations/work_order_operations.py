@@ -2,6 +2,7 @@
 
 import frappe
 from frappe import _
+from frappe.utils import getdate
 
 
 SOURCE_FIELDS = [
@@ -57,6 +58,8 @@ def build_result(work_orders, operations, source_labels=None):
     for index, (operation_name, entries) in enumerate(sorted(groups.items())):
         prefix = f"operation_{index}"
         for suffix, label, fieldtype, options, width in (
+            ("deadline", _("Deadline Date"), "Date", None, 120),
+            ("qty", _("Quantity"), "Float", None, 100),
             ("source_order", _("Source Order"), "Dynamic Link", f"{prefix}_source_type", 340),
             ("work_order", _("Work Order"), "Link", "Work Order", 210),
             ("item_name", _("Item Name"), "Data", None, 200),
@@ -77,7 +80,10 @@ def build_result(work_orders, operations, source_labels=None):
                 data.append({})
             work_order = orders[entry["parent"]]
             source_type, source_name = source_order(work_order)
+            deadline = work_order.get("custom_deadline")
             data[row_index].update({
+                f"{prefix}_deadline": getdate(deadline) if deadline else None,
+                f"{prefix}_qty": work_order.get("qty"),
                 f"{prefix}_work_order": entry["parent"],
                 f"{prefix}_item_name": work_order.get("item_name") or "",
                 f"{prefix}_particulars": work_order.get("custom_particulars") or "",
@@ -104,8 +110,8 @@ def execute(filters=None):
         )
         conditions.append(["Work Order", branch_field, "=", filters.branch])
     meta = frappe.get_meta("Work Order")
-    fields = ["name", "item_name"] + [
-        field for field in [*SOURCE_FIELDS, "custom_particulars"] if meta.has_field(field)
+    fields = ["name", "item_name", "qty"] + [
+        field for field in [*SOURCE_FIELDS, "custom_particulars", "custom_deadline"] if meta.has_field(field)
     ]
     if not frappe.get_meta("Work Order Operation").has_field("custom_progress"):
         frappe.throw(_("Work Order Operation requires the custom_progress field."))

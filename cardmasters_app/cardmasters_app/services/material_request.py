@@ -1,4 +1,4 @@
-"""Controlled updates to items on submitted Material Requests."""
+"""Submission and controlled item updates for Material Requests."""
 
 import math
 from html import escape
@@ -14,6 +14,28 @@ EDITABLE_FIELDS = (
     "qty", "rate", "uom", "conversion_factor", "schedule_date",
     "custom_item_specifics", "custom_particulars",
 )
+
+
+def complete_production_on_submit(doc, method=None):
+    """Set the state after submission validation and before workflow actions are generated."""
+    if doc._action != "submit" or doc.material_request_type == "Manufacture":
+        return
+
+    completed_state = frappe.db.get_single_value("Cardmasters Settings", "so_production_completed_status")
+    if not completed_state:
+        return
+
+    state_field = "workflow_state"
+    workflow_name = get_workflow_name(doc.doctype)
+    if workflow_name:
+        workflow = frappe.get_cached_doc("Workflow", workflow_name)
+        if not any(row.state == completed_state and cint(row.doc_status) == 1 for row in workflow.states):
+            return
+        state_field = workflow.workflow_state_field
+
+    if doc.get(state_field) != completed_state:
+        frappe.db.set_value(doc.doctype, doc.name, state_field, completed_state, update_modified=False)
+        doc.set(state_field, completed_state)
 
 
 def update_material_request_details(material_request, items, modified, confirm_work_orders=False):

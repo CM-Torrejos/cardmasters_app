@@ -16,7 +16,21 @@ frappe.ui.form.on('Quotation', {
 			&& frm.has_perm('write')) {
 			frm.add_custom_button(__('Update Details'), () => show_quotation_update_details(frm));
 		}
-	}
+	},
+	onload(frm) {
+        if (frm.is_new() && frm.doc.custom_branch) {
+            set_company_address_from_branch(frm);
+        }
+    },
+    company(frm) {
+        if (frm.doc.custom_branch) {
+            setTimeout(() => set_company_address_from_branch(frm), 300);
+        }
+    },
+    custom_branch(frm){
+		set_company_address_from_branch(frm);
+		
+    }
 });
 
 frappe.ui.form.on('Quotation Item', {
@@ -29,11 +43,10 @@ frappe.ui.form.on('Quotation Item', {
         }
 
         // Check if particulars already has content (handles plain text & rich-text HTML)
-        let has_content = row.custom_particulars && 
-            row.custom_particulars.replace(/<[^>]*>/g, '').trim().length > 0;
+        const has_content = value => value && (/<img\b/i.test(value) || value.replace(/<[^>]*>/g, '').trim());
 
         // If particulars is NOT blank, protect existing text and do not overwrite
-        if (has_content) {
+        if (has_content(row.custom_particulars)) {
             return;
         }
 
@@ -44,7 +57,7 @@ frappe.ui.form.on('Quotation Item', {
                     ? r.message.custom_particulars_template 
                     : '';
 
-                if (template) {
+                if (template && !has_content(row.custom_particulars)) {
                     frappe.model.set_value(cdt, cdn, 'custom_particulars', template);
                 }
             });
@@ -140,7 +153,7 @@ function show_quotation_update_details(frm) {
 					}
 				},
 				{ fieldname: 'conversion_factor', fieldtype: 'Float', label: __('Conversion Factor'), reqd: 1, precision: precision('conversion_factor') },
-				{ fieldname: 'custom_particulars', fieldtype: 'Text', label: __('Particulars'), in_list_view: 1 }
+				{ fieldname: 'custom_particulars', fieldtype: 'Text Editor', label: __('Particulars'), in_list_view: 1 }
 			]
 		}],
 		primary_action_label: __('Update'),
@@ -177,4 +190,25 @@ function show_quotation_update_details(frm) {
 		}
 	}
 	dialog.show();
+}
+
+function set_company_address_from_branch(frm) {
+	if (frm.doc.docstatus === 1) {
+		return;
+	}
+
+    if (!frm.doc.custom_branch) {
+        frm.set_value("company_address", "");
+        frm.set_value("company_address_display", "");
+        return;
+    }
+
+    frappe.db.get_value("Branch", frm.doc.custom_branch, "custom_address", (r) => {
+        if (r && r.custom_address) {
+            frm.set_value("company_address", r.custom_address);
+        } else {
+            frm.set_value("company_address", "");
+            frm.set_value("company_address_display", "");
+        }
+    });
 }
