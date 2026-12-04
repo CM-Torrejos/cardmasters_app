@@ -174,7 +174,7 @@ function add_source_actions(frm) {
     for (const [label, doctype, method] of sources) {
         frm.remove_custom_button(label, group);
         if (frm.doc.docstatus !== 0 || !frappe.model.can_read(doctype) ||
-            (frm.doc.purpose && !['Material Issue', 'Material Transfer'].includes(frm.doc.purpose))) {
+            (frm.doc.purpose && !['Material Issue', 'Material Transfer', 'Material Transfer for Manufacture'].includes(frm.doc.purpose))) {
             continue;
         }
         frm.add_custom_button(label, () => {

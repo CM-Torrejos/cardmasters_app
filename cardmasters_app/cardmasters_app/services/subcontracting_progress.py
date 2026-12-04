@@ -51,8 +51,15 @@ def lock_work_orders(doc, method=None):
 
 
 def apply_received_progress(doc, method=None):
-	pending = [row for row in doc.operations if row.is_subcontracting_operation and row.custom_progress != "Done"]
-	if not pending or doc.docstatus == 2 or doc.is_new():
+	if doc.docstatus == 2 or doc.is_new():
+		return False
+
+	pending = [
+		row for row in doc.operations
+		if row.custom_progress != "Done" and row.operation
+		and frappe.get_cached_value("Operation", row.operation, "is_subcontracting_operation")
+	]
+	if not pending:
 		return False
 
 	# Check each line independently: an excess on one line cannot cover a shortfall on another.
