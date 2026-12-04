@@ -109,6 +109,12 @@
 			
 		},
 		
+		custom_payment_method: function(frm) {
+			if (frm.doc.custom_payment_method === 'Credit Memo') {
+				return frm.set_value('custom_sponsored', 1);
+			}
+		},
+
 		workflow_state: function(frm) {
 			cardmasters.utils.set_workflow_state_pill(frm, frm.doc.workflow_state);
 		},

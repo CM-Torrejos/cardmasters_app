@@ -223,6 +223,7 @@ doc_events = {
         "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
     },
     "Sales Order": {
+        "before_validate": "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
         "before_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_payment_requirements.validate_payment_requirements",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
@@ -241,9 +242,7 @@ doc_events = {
         "after_submit": [
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
-        "after_insert": "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging", # Condition-based auto-tagging
         'on_update_after_submit': [
-            "cardmasters_app.cardmasters_app.event_handlers.tag_automation.automated_sales_order_tagging",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_item_rates"
         ],
@@ -261,6 +260,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_item_specifics_particulars_spaces"
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
             "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_update_on_submitted_doc" # Sync grant ledger updates retroactively
