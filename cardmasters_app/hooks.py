@@ -86,6 +86,7 @@ app_include_js = [
     "/assets/cardmasters_app/js/notification_badge.js",
     "/assets/cardmasters_app/js/soa_preview.js",
     "/assets/cardmasters_app/js/utils.js",
+    "/assets/cardmasters_app/js/grid_row_shrink.js",
     "/assets/cardmasters_app/js/workflow_cancel_confirmation.js",
     "/assets/cardmasters_app/js/workspace_filter_routes.js", # Preserve filter DocTypes in workspace links
     "/assets/cardmasters_app/js/workspace_card_filters.js",
