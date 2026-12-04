@@ -1,6 +1,32 @@
 frappe.provide('cardmasters.utils');
 frappe.provide("erpnext.utils");
 
+cardmasters.utils.set_workflow_state_pill = function(frm, state) {
+	const $wrapper = frm.page.wrapper;
+	$wrapper.find('.custom-state-pill').remove();
+	if (!state) {
+		return;
+	}
+
+	const color_matrix = frappe.boot.cardmasters_settings?.workflow_state_color_matrix || [];
+	let color_class = 'gray';
+	for (const row of color_matrix) {
+		if (row.workflow_state === state && row.color) {
+			color_class = row.color.toLowerCase().replace(/\s+/g, '-');
+		}
+	}
+	const $pill = $('<span>')
+		.addClass(`indicator-pill no-indicator-dot whitespace-nowrap ml-2 custom-state-pill ${color_class}`)
+		.text(state);
+
+	const $native = $wrapper.find('span.indicator-pill.no-indicator-dot.whitespace-nowrap').first();
+	if ($native.length) {
+		$native.after($pill);
+	} else {
+		$wrapper.find('.page-head .title-area .flex').first().append($pill);
+	}
+};
+
 cardmasters.utils.sales_order_print_preview = function(frm) {
     const target_field = frm.fields_dict.custom_sales_order_print || frm.fields_dict.sales_order_print;
 

@@ -4,9 +4,6 @@
 	let PROJECT_THRESHOLD = 100000; 
 	let PROJECT_ITEMS = [];
 	
-	// For Color Mapping for Custom Pill
-	let WORKFLOW_COLOR_MAP = {};
-	
 	// For Custom Work Order Pill
 	let WO_CONCLUDED_STATES = [];
 	let WO_DRAFT_STATUS = 'Draft';
@@ -38,17 +35,7 @@
 					PROJECT_ITEMS = settings.project_items_table.map(row => row.item_code);
 				}
 				
-				// 5. Build the Custom Pill Color Map dynamically
-				if (settings.workflow_state_color_matrix) {
-					settings.workflow_state_color_matrix.forEach(row => {
-						if (row.workflow_state && row.color) {
-							let formatted_color = row.color.toLowerCase().replace(/\s+/g, '-');
-							WORKFLOW_COLOR_MAP[row.workflow_state] = formatted_color; 
-						}
-					});
-				}
-				
-				// 6. Hydrate Work Order Statuses
+				// 5. Hydrate Work Order Statuses
 				if (settings.wo_finished_items_workflow_state) {
 					WO_CONCLUDED_STATES = settings.wo_finished_items_workflow_state.map(row => row.workflow_state);
 				}
@@ -73,7 +60,7 @@
 			set_branch_from_current_user_employee(frm);
 			
 			// Set Secondary Status Pill
-			set_custom_pill(frm);
+			cardmasters.utils.set_workflow_state_pill(frm, frm.doc.workflow_state);
 			
 			// Render Work Order Progress HTML block
 			render_sales_order_progress(frm);
@@ -123,8 +110,7 @@
 		},
 		
 		workflow_state: function(frm) {
-			// This supposedly listen to changes to the status
-			set_custom_pill(frm);
+			cardmasters.utils.set_workflow_state_pill(frm, frm.doc.workflow_state);
 		},
 		
 		// Sales Channels
@@ -224,38 +210,6 @@
 				frm: frm
 			});
 		}, __('Create'));
-	}
-	
-	function set_custom_pill(frm) {
-		// 1. SCOPE TO CURRENT FORM: This prevents the pill from bleeding into other pages
-		const $wrapper = frm.page.wrapper;
-		
-		// 2. Remove existing custom pill (within this wrapper only) to prevent duplicates
-		$wrapper.find('.custom-state-pill').remove();
-		
-		const state = frm.doc.workflow_state; 
-		if (!state) {
-			return;
-		}
-		
-		// No more hardcoding. We pull straight from the database mapping.
-		// If the state isn't in the settings, it defaults to 'gray'
-		const color = WORKFLOW_COLOR_MAP[state] || 'gray';
-		
-		// Build pill (Added 'ml-2' for a slight left margin so it doesn't stick to the native pill)
-		const $pill = $('<span>')
-		.addClass(`indicator-pill no-indicator-dot whitespace-nowrap ml-2 custom-state-pill ${color}`)
-		.text(state);
-		
-		// 3. Find the native pill ONLY within this specific form's wrapper
-		const $native = $wrapper.find('span.indicator-pill.no-indicator-dot.whitespace-nowrap').first();
-		
-		if ($native.length) {
-			$native.after($pill);
-		} else {
-			// Fallback: append to title area of THIS specific wrapper
-			$wrapper.find('.page-head .title-area .flex').first().append($pill);
-		}
 	}
 	
 	async function sync_deadlines(frm) {
