@@ -206,64 +206,6 @@ def sync_linked_documents_on_master_document_tags_removal(tag, dt, dn):
         frappe.log_error(f"Error in original remove_tag logic: {e}", "Tag Sync Error")
         raise e
 
-def automated_sales_order_tagging(doc, method):
-    """
-    Hook: Sales Order - after_insert, on_update
-    Action: Checks conditions and automatically adds/removes 'BLUE ORDER' tag.
-    'doc' is the Sales Order document that was just saved.
-    """
-    
-    # We don't want this to run on cancelled (docstatus=2) documents
-    if doc.docstatus == 2:
-        return
-
-    TAG_TO_APPLY = "BLUE ORDER"
-    should_have_tag = False
-    
-    logger.info(f"HOOK '{method}' running for SO: {doc.name}")
-
-    try:
-        # --- 1. Check Conditions ---
-        
-        # Condition 1: Customer is Class A
-        if doc.customer:
-            customer_class = frappe.db.get_value("Customer", doc.customer, "custom_class")
-            if customer_class == "A":
-                should_have_tag = True
-                logger.info("Condition 1 MET: Customer is Class A.")
-
-        # Condition 2: Sponsored checkbox is ticked
-        if not should_have_tag and getattr(doc, "custom_sponsored", 0): # doc.custom_sponsored == 1
-            should_have_tag = True
-            logger.info("Condition 2 MET: Sponsored is ticked.")
-
-        # Condition 3: Grand total is >= 80,000
-        if not should_have_tag and doc.grand_total >= 80000:
-            should_have_tag = True
-            logger.info("Condition 3 MET: Grand Total is >= 80000.")
-
-        # --- 2. Apply or Remove Tag ---
-        
-        # Get the list of tags currently on the doc
-        current_tags = doc.get_tags()
-        tag_is_present = TAG_TO_APPLY in current_tags
-
-        if should_have_tag and not tag_is_present:
-            # ADD THE TAG
-            doc.add_tag(TAG_TO_APPLY)
-            logger.info(f"ADDED tag '{TAG_TO_APPLY}' to {doc.name}")
-            
-        elif not should_have_tag and tag_is_present:
-            # REMOVE THE TAG
-            doc.remove_tag(TAG_TO_APPLY)
-            logger.info(f"ACTION: REMOVED tag '{TAG_TO_APPLY}' from {doc.name}")
-            
-        else:
-            logger.info("ACTION: No change needed.")
-
-    except Exception as _:
-        frappe.log_error(title=tagging_error, message=frappe.get_traceback())
-
 def sync_tags_from_master_on_creation(doc, _method):
     """
     Hook: after_insert

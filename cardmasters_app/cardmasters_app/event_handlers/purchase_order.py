@@ -31,3 +31,10 @@ def apply_subcontracting_settings(doc, method=None):
 				row.idx, frappe.bold(row.item_code)
 			))
 		row.fg_item = settings["finished_good"]
+
+
+@frappe.whitelist()
+def get_procurement_service_rows(sales_order, purchase_order):
+	from cardmasters_app.cardmasters_app.services.procurement_items import procurement_service_rows
+
+	return procurement_service_rows(sales_order, purchase_order, "Purchase Order")

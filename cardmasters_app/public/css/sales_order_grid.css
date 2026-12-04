@@ -56,3 +56,28 @@
 .row-index.sortable-handle.col {
     height: auto !important;
 }
+
+/* Let the inline Quill editor determine the row height as its content reflows. */
+.form-grid .editable-row :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"]) .ql-container,
+.form-grid .editable-row :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"]) .ql-editor:not(.read-mode) {
+    height: auto !important;
+    max-height: none !important;
+}
+
+.form-grid .editable-row :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"]) .ql-editor:not(.read-mode) {
+    min-height: 62px !important;
+    overflow-wrap: anywhere;
+    resize: none;
+}
+
+.form-grid .editable-row :is([data-fieldname="custom_item_specifics"], [data-fieldname="custom_particulars"], [data-fieldname="particulars"]) textarea {
+    field-sizing: content;
+    width: 100%;
+}
+
+/* Stretch single-line controls through the full height of their grid cell. */
+.form-grid .editable-row:has(> :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"], [data-fieldname="custom_item_specifics"]))
+    > .grid-static-col:has(input.form-control, select.form-control)
+    :is(.field-area, .frappe-control, .link-field, .awesomplete, .form-control) {
+    height: 100% !important;
+}

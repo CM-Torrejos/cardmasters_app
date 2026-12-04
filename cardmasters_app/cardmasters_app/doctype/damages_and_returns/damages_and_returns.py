@@ -3,9 +3,34 @@
 
 import frappe
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.model.workflow import apply_workflow, get_transitions, get_workflow_name
+from frappe.utils import cint, flt
 
 class DamagesandReturns(Document):
+	def on_change(self):
+		previous = self.get_doc_before_save()
+		if not previous or not (cint(self.is_stock_processed) and cint(self.is_damage_items_processed)):
+			return
+
+		settings = frappe.get_cached_doc("Cardmasters Settings")
+		stages = (settings.dnr_investigation, settings.dnr_processing, settings.dnr_pending_audit)
+		if not all(stages) or len(set(stages)) != 3:
+			return
+
+		workflow_name = get_workflow_name(self.doctype)
+		if not workflow_name:
+			return
+		workflow = frappe.get_cached_doc("Workflow", workflow_name)
+		field = workflow.workflow_state_field
+		if previous.get(field) != settings.dnr_investigation or self.get(field) != settings.dnr_processing:
+			return
+
+		for transition in get_transitions(self, workflow):
+			if transition.next_state == settings.dnr_pending_audit:
+				apply_workflow(self.as_dict(), transition.action)
+				self.reload()
+				break
+
 	def validate(self):
 		# 1. Check if the error type qualifies based on Damage Point Settings
 		allowed_error_types = self.get_allowed_error_types()

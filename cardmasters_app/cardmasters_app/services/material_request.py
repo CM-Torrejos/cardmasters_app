@@ -233,3 +233,24 @@ def _work_order_warning(doc, changes):
                 escape(", ".join(sorted(names))), escape(row.item_code), details))
     if messages:
         return _("These changes affect linked Work Orders. Contact their authors to update them:") + "<br><br>" + "<br><br>".join(messages) + "<br><br>" + _("Continue updating the Material Request?")
+
+
+def validate_manufacture_references(doc, method=None):
+    requests = {}
+    for row in doc.items:
+        name = row.material_request
+        if not name or row.material_request_item:
+            continue
+        if doc.doctype == "Purchase Receipt":
+            # Core mappings and existing receipt rows can already carry a parent-only link.
+            if row.purchase_order_item or doc.is_return or (
+                not row.is_new() and frappe.db.get_value(row.doctype, row.name, "material_request") == name
+            ):
+                continue
+        if name not in requests:
+            requests[name] = frappe.db.get_value(
+                "Material Request", name, ["company", "material_request_type", "docstatus"], as_dict=True,
+            )
+        request = requests[name]
+        if not request or request.company != doc.company or request.docstatus != 1 or request.material_request_type != "Manufacture":
+            frappe.throw(_("Row {0}: a Material Request without an item ID must be a submitted Manufacture request from the same company.").format(row.idx))
