@@ -47,6 +47,7 @@ doctype_js = {
     "Process Statement Of Accounts": "public/js/process_statement_of_accounts.js",
     "Customer": "public/js/customer.js",
     "Sales Order": [
+        "public/js/procurement_dashboard.js",
         "public/js/sales_order_refactored.js", # SO client validations, edits, and discrepancy warning logic
         "public/js/sales_order/delivery_backlog.js"
     ],
@@ -55,6 +56,7 @@ doctype_js = {
         "public/js/job_card/remove_assign_job_to_employee.js" # Remove employee assignment restrictions
     ],
     "Work Order": [
+        "public/js/procurement_dashboard.js",
         "public/js/work_order.js", # Controlled qty edit form
         "public/js/work_order/operation_progress.js", # Submitted operation Progress dropdown
         "public/js/work_order/skip_material_transfer.js" # Quick action to skip transfers

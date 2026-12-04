@@ -32,6 +32,10 @@ def get_sales_order_procurement_progress(sales_order_name: str, include_material
         return progress.setdefault(key, {
             "item_code": item_code,
             "stock_uom": stock_uom,
+            "source_row": {
+                "idx": source.idx, "stock_qty": source.stock_qty,
+                "custom_particulars": source.get("custom_particulars"),
+            } if include_materials and source else None,
             "service_row": bool(source and item_code in procurement_items),
             "purchase_orders": [] if can_read_orders else None,
             "purchase_receipts": [] if can_read_receipts else None,
