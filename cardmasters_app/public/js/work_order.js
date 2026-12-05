@@ -597,19 +597,20 @@ async function render_work_order_procurement(frm) {
 	const material_request = frm.doc.material_request ||
 		(frm.doc.custom_document === 'Material Request' && frm.doc.custom_document_id);
 	const { progress_message, progress_card_styles, render_procurement_dashboard } = cardmasters.procurement;
-	if (!sales_order && !material_request) {
-		wrapper.html(progress_message(__('Link a Sales Order or Material Request to view procurement.')));
-		return;
-	}
+	const has_source = sales_order || material_request;
 	wrapper.html(progress_message(__('Loading procurement…')));
-	const groups = await frappe.xcall(
-		sales_order ? 'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress'
-			: 'cardmasters_app.cardmasters_app.api.material_request.get_procurement_progress',
-		sales_order ? { sales_order_name: sales_order, include_materials: true } : { material_request }
-	).catch(() => null);
+	const [groups, subcontracting] = await Promise.all([
+		has_source ? frappe.xcall(
+			sales_order ? 'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress'
+				: 'cardmasters_app.cardmasters_app.api.material_request.get_procurement_progress',
+			sales_order ? { sales_order_name: sales_order, include_materials: true } : { material_request }
+		).catch(() => null) : null,
+		frm.is_new() ? [] : cardmasters.procurement.load_subcontracting('Work Order', frm.doc.name)
+	]);
 	if (request !== frm.__procurement_request) return;
-	wrapper.html(groups ? progress_card_styles() + render_procurement_dashboard(Object.entries(groups), sales_order ? 'Sales Order' : 'Material Request')
-		: progress_message(__('Procurement information unavailable.')));
+	const overview = groups ? render_procurement_dashboard(Object.entries(groups), sales_order ? 'Sales Order' : 'Material Request')
+		: progress_message(has_source ? __('Procurement information unavailable.') : __('Link a Sales Order or Material Request to view procurement.'));
+	wrapper.html(progress_card_styles() + overview + cardmasters.procurement.render_subcontracting(subcontracting));
 }
 
 frappe.ui.form.on('Work Order', {

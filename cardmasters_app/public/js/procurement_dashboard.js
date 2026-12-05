@@ -50,33 +50,94 @@ frappe.provide("cardmasters.procurement");
 			const receipts = [...orders.flatMap(order => order.receipts), ...standalone];
 			const received = sum(receipts, 'stock_qty');
 			const open = sum(orders, 'open_qty');
-			let status = __('No purchasing activity');
+			let status = __('No submitted purchasing activity');
 			if (open > 0) status = received > 0 ? __('Received · PO still open') : __('Awaiting receipt');
-			else if (received > 0) status = __('Receipt recorded');
+			else if (received > 0) status = '';
 			else if (received < 0) status = __('Net returns');
 			else if (receipts.some(d => d.docstatus === 1)) status = __('Net received is zero');
 			else if (orders.some(d => d.docstatus === 1)) status = __('No open PO quantity');
-			else if (orders.length || receipts.length) status = __('Draft');
 			else if (!group.purchase_orders || !group.purchase_receipts) status = __('Limited visibility');
 			const quantity = value => escape_progress_value(format_number(value)) + ' ' + escape_progress_value(group.stock_uom);
-			const metric = (label, value, visible) => `<div><small class="text-muted">${label}</small>
-				<strong class="d-block">${visible ? quantity(value) : __('Unavailable')}</strong></div>`;
-			const details = source ? [__('SO Row #{0}', [source.idx]), strip_html(source.custom_particulars || '')]
-				.filter(Boolean).map(escape_progress_value).join(' · ') : __('Linked to {0}', [__(source_type)]);
-			const history = orders.length || receipts.length ? `<details class="so-procurement-history">
-				<summary>${__('Purchasing documents')}</summary>${procurement_history(group)}</details>` : '';
-			return `<section class="so-progress-card"><div class="so-progress-card__meta">
-				<div class="so-procurement-heading"><strong>${escape_progress_value(group.item_code)}</strong><span class="small text-muted">${status}</span></div>
-				<div class="text-muted small">${details}</div></div><div class="so-procurement-metrics">
-				${source && group.service_row ? metric(__('Required'), source.stock_qty, true) : ''}
+			const metric = (label, value, visible) => `<div><dt>${label}</dt><dd>${visible ? quantity(value) : __('Unavailable')}</dd></div>`;
+			const source_label = source ? __('item {0}', [source.idx]) : __('Linked to {0}', [__(source_type)]);
+			const particulars = strip_html(source?.custom_particulars || '').trim();
+			const compact = Array.from(particulars.replace(/\s+/g, ' '));
+			const preview_length = 80;
+			const details = compact.length > preview_length
+				? `<details class="proc-particulars small text-muted"><summary>
+					<span class="proc-preview">${escape_progress_value(compact.slice(0, preview_length).join('').trimEnd())}<span aria-hidden="true">...</span><span class="sr-only"> ${__('Show full particulars')}</span></span>
+					<span class="proc-full">${escape_progress_value(particulars)} <small>${__('Show less')}</small></span>
+				</summary></details>`
+				: `<div class="small text-muted">${escape_progress_value(compact.join(''))}</div>`;
+			const history = orders.length || receipts.length ? `<details class="proc-disclosure">
+				<summary>${__('View orders and receipts')}</summary>${procurement_history(group)}</details>` : '';
+			return `<article class="proc-entry"><div class="proc-overview">
+				<header><strong>${escape_progress_value(group.item_code)}</strong>
+				<small class="text-muted">${escape_progress_value(source_label)}</small>
+				${details}${status ? `<div class="proc-status">${status}</div>` : ''}</header>
+				<dl class="proc-metrics">
 				${metric(__('Ordered'), sum(orders, 'stock_qty'), group.purchase_orders)}
-				${metric(__('Open on PO'), open, group.purchase_orders)}
-				${metric(__('Received, net'), received, group.purchase_receipts)}
-				${metric(__('Of which direct'), sum(standalone.filter(d => d.is_direct), 'stock_qty'), group.purchase_receipts)}
-				</div>${history}</section>`;
+				${metric(__('Received'), received, group.purchase_receipts)}
+				</dl></div>${history}</article>`;
 		}).join('');
 		return render_progress_section(__('Procurement overview'),
-			`<p class="text-muted small">${__('Quantities use submitted documents and stock units. Received quantities include returns. Direct receipts leave linked PO balances open.')}</p>` + cards);
+			`<p class="text-muted small">${__('Quantities are in stock units. Received includes direct receipts and returns.')}</p>` + cards);
+	}
+
+	function load_subcontracting(source_type, source_name) {
+		return frappe.xcall('cardmasters_app.cardmasters_app.api.subcontracting.get_procurement',
+			{ source_type, source_name }).catch(() => null);
+	}
+
+	function render_subcontracting(orders) {
+		function item_quantities(items) {
+			return (items || []).map(row =>
+				`<div>${escape_progress_value(row.item_code)} · ${procurement_quantity(row)}</div>`).join('');
+		}
+		function work_order_details(wo) {
+			const quantity = procurement_quantity({ qty: wo.qty, uom: wo.stock_uom });
+			return `<div>${__('Work Order')} <a href="/app/work-order/${encodeURIComponent(wo.name)}" target="_blank"><strong>${escape_progress_value(wo.name)}</strong></a>
+				· ${escape_progress_value(wo.production_item)} · ${__('Planned Qty')} ${quantity}</div>`;
+		}
+		function activity(docs, route, empty) {
+			if (!docs?.length) return progress_message(empty);
+			return docs.map(doc => {
+				const status = route === 'stock-entry'
+					? [__('Submitted'), doc.is_return ? __('Return') : ''].filter(Boolean).join(' · ')
+					: doc.status;
+				return `<div class="so-subcontracting-document">
+					${render_procurement_document({ ...doc, status }, route, doc.posting_date, __('Posted {0}'))}
+					${item_quantities(doc.materials)}</div>`;
+			}).join('');
+		}
+		const cards = (orders || []).map(po => {
+			const legacy = po.is_old_subcontracting_flow;
+			const work_orders = po.custom_work_order
+				? [po.work_order].filter(Boolean)
+				: [...new Map(po.orders.filter(order => order.work_order)
+					.map(order => [order.work_order.name, order.work_order])).values()];
+			const rows = (legacy ? [po] : (po.orders.length ? po.orders : [null])).map(order => {
+				const transfers = order?.transfers || [];
+				const receipts = order?.receipts || [];
+				return `<div class="proc-order">
+					<div class="proc-document"><div>${legacy ? progress_message(__('Legacy subcontracting flow')) : order
+						? render_procurement_document(order, 'subcontracting-order', order.schedule_date, __('Due {0}'))
+						: progress_message(__('No linked order visible'))}</div>
+					<div><small class="text-muted">${__('Ordered items')}</small>${item_quantities((order || po).ordered_items)}</div></div>
+					<details class="proc-disclosure"><summary>${__('Material transfers ({0})', [transfers.length])} · ${__('Receipts ({0})', [receipts.length])}</summary>
+					<div class="proc-activity"><div><strong>${__('Material transfers')}</strong>${activity(transfers, 'stock-entry', __('No material transfers visible'))}</div>
+					<div><strong>${__('Receipts')}</strong>${activity(receipts, legacy ? 'purchase-receipt' : 'subcontracting-receipt', __('No receipts visible'))}</div></div></details>
+				</div>`;
+			}).join('');
+			return `<article class="proc-entry"><header class="proc-document">
+				<div><strong>${escape_progress_value(po.supplier)}</strong>
+				<div>${render_procurement_document(po, 'purchase-order', po.schedule_date, __('Due {0}'))}</div></div>
+				<div class="small">${work_orders.map(work_order_details).join('') || progress_message(__('No linked Work Order visible'))}</div>
+				</header>${rows}</article>`;
+		}).join('');
+		return render_progress_section(__('Subcontracted Purchase Orders'), cards || progress_message(
+			orders ? __('No subcontracted Purchase Orders visible.') : __('Subcontracting information unavailable.')
+		), true);
 	}
 
 	function render_procurement_document(doc, route, date, date_label) {
@@ -106,10 +167,24 @@ frappe.provide("cardmasters.procurement");
 	function progress_card_styles() {
 		return `
 			<style>
-				.so-procurement-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-				.so-procurement-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); gap: 12px; padding: 12px 16px; }
-				.so-procurement-history { border-top: 1px solid var(--border-color); }
-				.so-procurement-history summary { cursor: pointer; padding: 9px 16px; color: var(--text-muted); }
+				.proc-entry { padding: 14px 0; overflow-wrap: anywhere; }
+				.proc-entry + .proc-entry { border-top: 1px solid var(--border-color); }
+				.proc-overview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 24px; }
+				.proc-overview header { flex: 1 1 210px; min-width: 0; }
+				.proc-particulars summary { cursor: pointer; list-style: none; }
+				.proc-particulars summary::-webkit-details-marker { display: none; }
+				.proc-particulars .proc-full, .proc-particulars[open] .proc-preview { display: none; }
+				.proc-particulars[open] .proc-full { display: inline; white-space: pre-line; }
+				.proc-status { margin-top: 3px; font-size: var(--text-sm); }
+				.proc-metrics { display: flex; flex: 2 1 420px; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+				.proc-metrics dt { color: var(--text-muted); font-size: var(--text-xs); font-weight: 400; }
+				.proc-metrics dd { font-weight: 600; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+				.proc-disclosure > summary { cursor: pointer; color: var(--text-muted); font-size: var(--text-sm); padding: 6px 0; width: fit-content; }
+				.proc-disclosure > summary:hover, .proc-disclosure > summary:focus-visible { color: var(--text-color); }
+				.proc-document, .proc-activity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; justify-content: space-between; }
+				.proc-order, .proc-activity { margin: 8px 0 0; padding-left: 14px; border-left: 2px solid var(--border-color); }
+				.proc-activity > div { flex: 1 1 200px; }
+				.proc-activity strong { font-size: var(--text-sm); }
 				.so-progress-section > h4 { margin: 0 0 14px; }
 				.so-progress-section--divider { border-top: 2px solid var(--border-color); margin-top: 24px; padding-top: 18px; }
 				.so-progress-card { border: 1px solid var(--border-color); border-radius: var(--border-radius-md, 8px); margin: 0 0 18px; overflow: hidden; background: var(--card-bg, var(--fg-color)); }
@@ -132,6 +207,8 @@ frappe.provide("cardmasters.procurement");
 				.so-progress-procurement-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { width: 16%; text-align: right; }
 				.so-progress-table tbody tr:last-child td { border-bottom: 0; }
 				.so-progress-table .text-right, .so-progress-table th:nth-child(2) { text-align: right; }
+				.so-subcontracting-document + .so-subcontracting-document { margin-top: 10px; }
+				.so-subcontracting-table th:nth-child(2) { text-align: left; }
 				.so-progress-wo-table .so-progress-delivery { white-space: pre-line; }
 				.so-progress-withdrawal { display: block; width: fit-content; max-width: 100%; }
 				.so-progress-withdrawal + .so-progress-withdrawal { margin-top: 3px; }
@@ -145,6 +222,6 @@ frappe.provide("cardmasters.procurement");
 	}
 	Object.assign(cardmasters.procurement, {
 		render_progress_section, progress_message, escape_progress_value, progress_table,
-		progress_card_styles, render_procurement_dashboard,
+		progress_card_styles, render_procurement_dashboard, load_subcontracting, render_subcontracting,
 	});
 })();

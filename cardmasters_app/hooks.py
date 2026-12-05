@@ -137,6 +137,7 @@ doc_events = {
     "Purchase Order": {
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
+            "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_work_order_source",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
             "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
         ],

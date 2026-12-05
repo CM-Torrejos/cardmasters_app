@@ -16,6 +16,44 @@ def get_subcontracting_settings():
 	return _subcontracting_settings()
 
 
+def _work_order_source(wo):
+	# Older Work Orders can have only the native source link.
+	fields = {"Sales Order": "sales_order", "Material Request": "material_request"}
+	field = fields.get(wo.custom_document)
+	if field:
+		name = wo.custom_document_id or wo.get(field)
+	elif not wo.custom_document and bool(wo.sales_order) != bool(wo.material_request):
+		field = "sales_order" if wo.sales_order else "material_request"
+		name = wo.get(field)
+	else:
+		return {}
+	return {field: name} if name else {}
+
+
+@frappe.whitelist()
+def get_work_order_source(work_order):
+	wo = frappe.get_doc("Work Order", work_order)
+	wo.check_permission("read")
+	return _work_order_source(wo)
+
+
+def apply_work_order_source(doc, method=None):
+	previous = doc.get_doc_before_save()
+	work_order = doc.custom_work_order if doc.is_subcontracted else None
+	old_work_order = previous.custom_work_order if previous and previous.is_subcontracted else None
+	old_source = {}
+	if old_work_order and old_work_order != work_order:
+		old_source = _work_order_source(frappe.get_cached_doc("Work Order", old_work_order))
+	source = _work_order_source(frappe.get_cached_doc("Work Order", work_order)) if work_order else {}
+	for row in doc.items:
+		for field, name in old_source.items():
+			if row.get(field) == name and not row.get(field + "_item"):
+				row.set(field, None)
+		for field, name in source.items():
+			if not row.get(field) and not row.get(field + "_item"):
+				row.set(field, name)
+
+
 def apply_subcontracting_settings(doc, method=None):
 	if not doc.is_new() or not doc.is_subcontracted or doc.is_old_subcontracting_flow:
 		return

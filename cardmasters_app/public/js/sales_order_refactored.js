@@ -691,7 +691,7 @@
 
 		const sales_order_name = frm.doc.name;
 		dashboard?.html(progress_message(__("Loading procurement…")));
-		const [work_orders, procurement] = await Promise.all([
+		const [work_orders, procurement, subcontracting] = await Promise.all([
 			frappe.xcall('frappe.client.get_list', {
 				doctype: 'Work Order',
 				filters: { docstatus: ['!=', 2] },
@@ -706,14 +706,15 @@
 			frappe.xcall(
 				'cardmasters_app.cardmasters_app.api.sales_order.get_sales_order_procurement_progress',
 				{ sales_order_name, include_materials: true }
-			).catch(() => null)
+			).catch(() => null),
+			dashboard ? cardmasters.procurement.load_subcontracting('Sales Order', sales_order_name) : []
 		]);
 		if (frm.__so_progress_render_id !== render_id || frm.doc.name !== sales_order_name) return;
 
 		const all_groups = Object.entries(procurement || {});
 		dashboard?.html(progress_card_styles() + (procurement
 			? render_procurement_dashboard(all_groups)
-			: progress_message(__('Procurement information unavailable.'))));
+			: progress_message(__('Procurement information unavailable.'))) + cardmasters.procurement.render_subcontracting(subcontracting));
 
 		const [withdrawals_by_work_order, batch_delivery_by_work_order] = await Promise.all([
 			new Promise(resolve => load_work_order_withdrawals(work_orders || [], resolve)),
