@@ -27,6 +27,19 @@ def changed_fields(doctype, row, expected):
         }
 
 
+def cancel_duplicate(change):
+    memo = frappe.get_doc("Credit Memo", change["name"], for_update=True)
+    if memo.sales_order != change["sales_order"] or MERGE_PAIRS[memo.sales_order][1] != memo.name:
+        raise ValueError(f"Unexpected duplicate Credit Memo: {memo.name}")
+    # Keep native cancellation checks. This repair of an existing link is not new customer history.
+    previous = frappe.flags.get("so_cm_sync_duplicate")
+    frappe.flags.so_cm_sync_duplicate = memo
+    try:
+        memo.cancel()
+    finally:
+        frappe.flags.so_cm_sync_duplicate = previous
+
+
 def order_changes(order, memos):
     submitted = [memo for memo in memos if memo.docstatus == 1]
     amounts = {memo.commercial_amount for memo in submitted}
@@ -139,7 +152,7 @@ def run(apply, limit, report, merges_only=False):
             os.fsync(report.fileno())
             for change in batch:
                 if change.get("action") == "cancel":
-                    frappe.get_doc("Credit Memo", change["name"], for_update=True).cancel()
+                    cancel_duplicate(change)
                     continue
                 frappe.db.set_value(change["doctype"], change["name"], change["after"],
                                     update_modified=False)
