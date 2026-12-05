@@ -50,13 +50,12 @@ frappe.provide("cardmasters.procurement");
 			const receipts = [...orders.flatMap(order => order.receipts), ...standalone];
 			const received = sum(receipts, 'stock_qty');
 			const open = sum(orders, 'open_qty');
-			let status = __('No purchasing activity');
+			let status = __('No submitted purchasing activity');
 			if (open > 0) status = received > 0 ? __('Received · PO still open') : __('Awaiting receipt');
 			else if (received > 0) status = __('Receipt recorded');
 			else if (received < 0) status = __('Net returns');
 			else if (receipts.some(d => d.docstatus === 1)) status = __('Net received is zero');
 			else if (orders.some(d => d.docstatus === 1)) status = __('No open PO quantity');
-			else if (orders.length || receipts.length) status = __('Draft');
 			else if (!group.purchase_orders || !group.purchase_receipts) status = __('Limited visibility');
 			const quantity = value => escape_progress_value(format_number(value)) + ' ' + escape_progress_value(group.stock_uom);
 			const metric = (label, value, visible) => `<div><small class="text-muted">${label}</small>
@@ -77,6 +76,58 @@ frappe.provide("cardmasters.procurement");
 		}).join('');
 		return render_progress_section(__('Procurement overview'),
 			`<p class="text-muted small">${__('Quantities use submitted documents and stock units. Received quantities include returns. Direct receipts leave linked PO balances open.')}</p>` + cards);
+	}
+
+	function load_subcontracting(source_type, source_name) {
+		return frappe.xcall('cardmasters_app.cardmasters_app.api.subcontracting.get_procurement',
+			{ source_type, source_name }).catch(() => null);
+	}
+
+	function render_subcontracting(orders) {
+		function item_quantities(items) {
+			return (items || []).map(row =>
+				`<div>${escape_progress_value(row.item_code)} · ${procurement_quantity(row)}</div>`).join('');
+		}
+		function work_order_details(wo) {
+			const quantity = procurement_quantity({ qty: wo.qty, uom: wo.stock_uom });
+			return `<div>${__('Work Order')} <a href="/app/work-order/${encodeURIComponent(wo.name)}" target="_blank"><strong>${escape_progress_value(wo.name)}</strong></a>
+				· ${escape_progress_value(wo.production_item)} · ${__('Planned Qty')} ${quantity}</div>`;
+		}
+		function activity(docs, route, empty) {
+			if (!docs?.length) return progress_message(empty);
+			return docs.map(doc => {
+				const status = route === 'stock-entry'
+					? [__('Submitted'), doc.is_return ? __('Return') : ''].filter(Boolean).join(' · ')
+					: doc.status;
+				return `<div class="so-subcontracting-document">
+					${render_procurement_document({ ...doc, status }, route, doc.posting_date, __('Posted {0}'))}
+					${item_quantities(doc.materials)}</div>`;
+			}).join('');
+		}
+		const cards = (orders || []).map(po => {
+			const legacy = po.is_old_subcontracting_flow;
+			const work_orders = po.custom_work_order
+				? [po.work_order].filter(Boolean)
+				: [...new Map(po.orders.filter(order => order.work_order)
+					.map(order => [order.work_order.name, order.work_order])).values()];
+			const rows = (legacy ? [po] : (po.orders.length ? po.orders : [null])).map(order => `<tr>
+				<td>${legacy ? progress_message(__('Legacy subcontracting flow')) : order
+					? render_procurement_document(order, 'subcontracting-order', order.schedule_date, __('Due {0}'))
+					: progress_message(__('No linked order visible'))}</td>
+				<td>${legacy || !order ? `<div class="small text-muted">${__('Purchase Order items')}</div>` : ''}
+					${item_quantities((order || po).ordered_items)}</td>
+				<td>${activity(order?.transfers, 'stock-entry', __('No material transfers visible'))}</td>
+				<td>${activity(order?.receipts, legacy ? 'purchase-receipt' : 'subcontracting-receipt', __('No receipts visible'))}</td>
+			</tr>`).join('');
+			return `<section class="so-progress-card"><div class="so-progress-card__meta">
+				${render_procurement_document(po, 'purchase-order', po.schedule_date, __('Due {0}'))}
+				<div class="small text-muted">${escape_progress_value(po.supplier)}</div>
+				<div class="small">${work_orders.map(work_order_details).join('') || progress_message(__('No linked Work Order visible'))}</div></div>
+				${progress_table([__('Subcontracting Order'), __('Ordered item and quantity'), __('Transferred materials'), __('Receipt')], rows, 'so-subcontracting-table')}</section>`;
+		}).join('');
+		return render_progress_section(__('Subcontracted Purchase Orders'), cards || progress_message(
+			orders ? __('No subcontracted Purchase Orders visible.') : __('Subcontracting information unavailable.')
+		), true);
 	}
 
 	function render_procurement_document(doc, route, date, date_label) {
@@ -132,6 +183,8 @@ frappe.provide("cardmasters.procurement");
 				.so-progress-procurement-table th:nth-child(2), .so-progress-procurement-table th:nth-child(4) { width: 16%; text-align: right; }
 				.so-progress-table tbody tr:last-child td { border-bottom: 0; }
 				.so-progress-table .text-right, .so-progress-table th:nth-child(2) { text-align: right; }
+				.so-subcontracting-document + .so-subcontracting-document { margin-top: 10px; }
+				.so-subcontracting-table th:nth-child(2) { text-align: left; }
 				.so-progress-wo-table .so-progress-delivery { white-space: pre-line; }
 				.so-progress-withdrawal { display: block; width: fit-content; max-width: 100%; }
 				.so-progress-withdrawal + .so-progress-withdrawal { margin-top: 3px; }
@@ -145,6 +198,6 @@ frappe.provide("cardmasters.procurement");
 	}
 	Object.assign(cardmasters.procurement, {
 		render_progress_section, progress_message, escape_progress_value, progress_table,
-		progress_card_styles, render_procurement_dashboard,
+		progress_card_styles, render_procurement_dashboard, load_subcontracting, render_subcontracting,
 	});
 })();

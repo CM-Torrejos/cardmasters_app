@@ -59,7 +59,7 @@ def _procurement_progress(request, include_materials):
     link_fields = [reference, "sales_order_item"] if is_sales_order else [reference]
     linked_purchase_items = frappe.get_all(
         "Purchase Order Item",
-        filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["!=", 2]},
+        filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": 1},
         or_filters=source_links,
         fields=["name", "parent", *link_fields, "item_code", "qty", "uom",
                 "stock_qty", "stock_uom", "received_qty", "conversion_factor", "schedule_date"],
@@ -107,7 +107,7 @@ def _procurement_progress(request, include_materials):
         receipt_links.append(["purchase_order_item", "in", list(purchase_items)])
     receipt_items = frappe.get_all(
         "Purchase Receipt Item",
-        filters={"parenttype": "Purchase Receipt", "parentfield": "items"},
+        filters={"parenttype": "Purchase Receipt", "parentfield": "items", "docstatus": 1},
         or_filters=receipt_links,
         fields=[
             "parent", *link_fields, "purchase_order", "purchase_order_item",
@@ -142,7 +142,7 @@ def _get_readable_procurement_documents(doctype, item_rows, *extra_fields):
     return {
         doc.name: doc for doc in frappe.get_list(
             doctype,
-            filters={"name": ["in", names], "docstatus": ["!=", 2]},
+            filters={"name": ["in", names], "docstatus": 1},
             fields=["name", "status", "docstatus", *extra_fields],
             limit_page_length=0,
         )
