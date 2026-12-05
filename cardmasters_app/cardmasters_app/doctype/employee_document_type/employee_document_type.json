@@ -10,6 +10,7 @@
  ],
  "fields": [
   {
+   "allow_in_quick_entry": 1,
    "fieldname": "document_type_name",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -21,7 +22,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-26 15:03:19.002252",
+ "modified": "2026-12-05 13:10:05.858247",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Employee Document Type",
@@ -41,6 +42,7 @@
    "write": 1
   }
  ],
+ "quick_entry": 1,
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
  "sort_field": "modified",
