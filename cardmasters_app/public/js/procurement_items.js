@@ -101,7 +101,7 @@ function register_procurement_items(doctype, options) {
 						for (const values of rows) {
 							frm.add_child("items", values);
 						}
-						options.after_append?.(frm);
+						await options.after_append?.(frm);
 						frm.refresh_field("items");
 						frm.dirty();
 						await frm.trigger("calculate_taxes_and_totals");

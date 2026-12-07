@@ -70,6 +70,8 @@ def linked_orders(doc):
 
 
 def record_downstream_document(doc, method=None):
+    if doc is frappe.flags.get("so_cm_sync_duplicate"):
+        return
     # Desk activity (comments, assignments, versions, tags) is not business fulfillment.
     if doc.meta.module in ("Core", "Desk", "Custom", "Email", "Workflow", "Integrations", "Printing"):
         return

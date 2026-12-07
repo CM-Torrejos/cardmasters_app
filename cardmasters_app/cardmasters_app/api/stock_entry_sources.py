@@ -10,6 +10,10 @@ from cardmasters_app.cardmasters_app.services.batch_handler import (
 )
 
 
+TRANSFER_PURPOSES = ("Material Transfer", "Material Transfer for Manufacture")
+SOURCE_PURPOSES = ("Material Issue", *TRANSFER_PURPOSES)
+
+
 SOURCE_ROW_FIELDS = {
 	"Purchase Receipt": "custom_purchase_receipt_item",
 	"Subcontracting Receipt": "custom_subcontracting_receipt_item",
@@ -73,7 +77,7 @@ def enforce_source_batches(doc, method=None):
 		if not (mr or receipt or row.get("material_request_item") or row.get("custom_subcontracting_receipt_item")
 				or row.get("custom_receipt_batch_no")):
 			continue
-		if not (row.s_warehouse or doc.from_warehouse or doc.purpose in ("Material Issue", "Material Transfer")):
+		if not (row.s_warehouse or doc.from_warehouse or doc.purpose in SOURCE_PURPOSES):
 			continue
 		if not frappe.get_cached_value("Item", row.item_code, "has_batch_no"):
 			continue
@@ -166,8 +170,8 @@ def pull_rows(doctype, name, target_doc, args):
 		frappe.throw(_("Select an active Manufacture Material Request."))
 	target.company = source.company
 	target.purpose = target.purpose or "Material Transfer"
-	if target.purpose not in ("Material Issue", "Material Transfer"):
-		frappe.throw(_("Choose Material Issue or Material Transfer."))
+	if target.purpose not in SOURCE_PURPOSES:
+		frappe.throw(_("Choose Material Issue, Material Transfer, or Material Transfer for Manufacture."))
 	if not target.stock_entry_type:
 		target.set_stock_entry_type()
 
@@ -231,7 +235,7 @@ def pull_rows(doctype, name, target_doc, args):
 				**references, "item_code": item.item_code, "item_name": item.item_name,
 				"description": item.description, "stock_uom": item.stock_uom, "uom": item.stock_uom,
 				"qty": allocated, "conversion_factor": 1, "s_warehouse": warehouse,
-				"t_warehouse": target.to_warehouse if target.purpose == "Material Transfer" else None,
+				"t_warehouse": target.to_warehouse if target.purpose in TRANSFER_PURPOSES else None,
 				"batch_no": batch, "use_serial_batch_fields": int(bool(batch)),
 			})
 			added += 1
