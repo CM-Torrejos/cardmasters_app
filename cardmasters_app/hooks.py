@@ -93,7 +93,7 @@ app_include_js = [
     "/assets/cardmasters_app/js/workspace_filter_routes.js", # Preserve filter DocTypes in workspace links
     "/assets/cardmasters_app/js/workspace_card_filters.js",
     "/assets/cardmasters_app/js/address_contact_quick_entry_patch.js", # Address patching
-    "/assets/cardmasters_app/js/artist_card/multi_artist_filter.js" # Custom list filter for assigned artists
+    "artist_card_list.bundle.js"
 ]
 
 # Global CSS files loaded in Desk
