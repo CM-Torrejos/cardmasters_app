@@ -27,7 +27,7 @@ def execute(filters=None):
     columns = [
         {"fieldname": key, "label": label, "fieldtype": kind, "options": target, "width": width}
         for key, label, kind, target, width in (
-            ("has_withdrawals", _("Entry?"), "Data", None, 75),
+            ("has_withdrawals", _("Entry"), "Data", None, 75),
             ("sales_order", _("Sales Order"), "Link", "Sales Order", 175),
             ("work_order", _("Work Order"), "Link", "Work Order", 175),
             ("workflow_state", _("Workflow State"), "Data", None, 150),
