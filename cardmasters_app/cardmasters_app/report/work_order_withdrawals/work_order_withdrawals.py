@@ -37,9 +37,16 @@ def execute(filters=None):
             ("operations", _("Operations"), "Data", None, 240),
         )
     ]
+    selected = (filters or {}).get("operations") or []
+    if isinstance(selected, str):
+        selected = [selected]
+    eligible = [operation for operation in OPERATIONS if not selected or operation in selected]
+    if not eligible:
+        return columns, []
+
     orders = frappe.get_list(
         "Work Order",
-        filters=[["Work Order Operation", "operation", "in", OPERATIONS]],
+        filters=[["Work Order Operation", "operation", "in", eligible]],
         fields=["name as work_order", "sales_order", "workflow_state", "item_name",
                 "custom_particulars as particulars"],
         distinct=True, order_by="\x60tabWork Order\x60.creation desc, \x60tabWork Order\x60.name asc",

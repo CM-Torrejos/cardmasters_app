@@ -4,6 +4,17 @@ frappe.query_reports["Work Order Withdrawals"] = {
         label: __("Withdrawal Created By"),
         fieldtype: "Link",
         options: "User",
+    }, {
+        fieldname: "operations",
+        label: __("Operations"),
+        fieldtype: "MultiSelectList",
+        placeholder: __("Operations (All)"),
+        get_data() {
+            return [
+                "DIRECT TO FILM", "LARGE FORMAT PRINTING", "UV DIRECT TO FILM", "UV FLATBED",
+                "UV ROLL TO ROLL", "UV STICKER PRINTING", "TARPAULIN PRINTING", "FOIL STAMP",
+            ].map(value => ({ value, description: "" }));
+        },
     }],
 
     onload() {
