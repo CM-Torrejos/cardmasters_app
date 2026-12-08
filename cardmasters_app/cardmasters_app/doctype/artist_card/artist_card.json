@@ -6,10 +6,6 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "artist",
-  "artist_2",
-  "artist_3",
-  "any_artist_search",
   "sales_order",
   "material_request",
   "rush_order",
@@ -45,15 +41,6 @@
    "label": "Sales Order",
    "options": "Sales Order",
    "search_index": 1
-  },
-  {
-   "fieldname": "artist",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "in_list_view": 1,
-   "label": "Artist",
-   "options": "Artist",
-   "read_only": 1
   },
   {
    "fieldname": "column_break_eojj",
@@ -170,30 +157,6 @@
    "label": "Rush Order"
   },
   {
-   "fieldname": "artist_2",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "label": "Artist 2",
-   "options": "Artist",
-   "read_only": 1
-  },
-  {
-   "fieldname": "artist_3",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "label": "Artist 3",
-   "options": "Artist",
-   "read_only": 1
-  },
-  {
-   "fieldname": "any_artist_search",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "label": "Any Artist Search",
-   "no_copy": 1,
-   "options": "Artist"
-  },
-  {
    "fetch_from": "sales_order.project",
    "fieldname": "project",
    "fieldtype": "Link",
@@ -240,7 +203,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-03 15:01:18.644176",
+ "modified": "2026-12-08 11:03:30.314625",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Artist Card",
