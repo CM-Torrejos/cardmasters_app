@@ -30,8 +30,10 @@ def assign_artist_so(doc, _method):
 	if not doc.sales_order:
 		return
 
-	# 2. Directly update the field in the database
-	frappe.db.set_value("Sales Order", doc.sales_order, "custom_artist", doc.artist)
+	# The Sales Order links to one Artist, so use the first populated row.
+	artist = next((row.artist for row in doc.get("artists", []) if row.get("artist")), None)
+	if artist:
+		frappe.db.set_value("Sales Order", doc.sales_order, "custom_artist", artist)
 
 def validate_submission(doc, _method):
 	"""
