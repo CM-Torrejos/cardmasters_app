@@ -18,7 +18,7 @@
   "warehouses_column",
   "wip_warehouse",
   "pass_measurements",
-  "planned_withdrawal_qty",
+  "planned_balay_qty",
   "work_orders_section",
   "work_orders",
   "allocation_section",
@@ -33,10 +33,10 @@
   {
    "fieldname": "pass_details",
    "fieldtype": "Section Break",
-   "label": "Withdrawal Details"
+   "label": "Balay Details"
   },
   {
-   "description": "Material used for this grouped withdrawal.",
+   "description": "Material used for this grouped Balay.",
    "fieldname": "item",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -52,7 +52,7 @@
    "read_only": 1
   },
   {
-   "description": "Unit used for this withdrawal. Currently defaults to the item\u2019s stock UOM; unit conversions are not enabled.",
+   "description": "Unit used for this Balay. Currently defaults to the item\u2019s stock UOM; unit conversions are not enabled.",
    "fetch_from": "item.stock_uom",
    "fieldname": "uom",
    "fieldtype": "Link",
@@ -108,13 +108,13 @@
   {
    "fieldname": "pass_measurements",
    "fieldtype": "Section Break",
-   "label": "Total Withdrawal Quantity"
+   "label": "Total Balay Quantity"
   },
   {
-   "description": "Total material quantity for this withdrawal, including net job material and shared allowance, in the selected material\u2019s UOM.",
-   "fieldname": "planned_withdrawal_qty",
+   "description": "Total material quantity for this Balay, including net job material and shared allowance, in the selected material\u2019s UOM.",
+   "fieldname": "planned_balay_qty",
    "fieldtype": "Float",
-   "label": "Total Withdrawal Quantity",
+   "label": "Total Balay Quantity",
    "precision": "6"
   },
   {
@@ -123,7 +123,7 @@
    "label": "Work Orders"
   },
   {
-   "description": "Enter each work order\u2019s total net material quantity included in this withdrawal, excluding shared allowance, in the withdrawal UOM.",
+   "description": "Enter each work order\u2019s total net material quantity included in this Balay, excluding shared allowance, in the Balay UOM.",
    "fieldname": "work_orders",
    "fieldtype": "Table",
    "label": "Work Orders",
@@ -143,7 +143,7 @@
    "read_only": 1
   },
   {
-   "description": "Total withdrawal quantity minus net material quantity. Normal borders and gaps; allocated proportionally to net material usage.",
+   "description": "Total Balay quantity minus net material quantity. Normal borders and gaps; allocated proportionally to net material usage.",
    "fieldname": "allowance_qty",
    "fieldtype": "Float",
    "label": "Shared Allowance",
@@ -156,7 +156,7 @@
    "label": "Notes"
   },
   {
-   "description": "Withdrawal context. Record extra withdrawals separately, with their reason and a reference to this withdrawal.",
+   "description": "Balay context. Record additional Balay documents separately, with their reason and a reference to this Balay.",
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"

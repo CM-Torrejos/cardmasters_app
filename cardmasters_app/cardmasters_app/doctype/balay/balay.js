@@ -1,7 +1,7 @@
 // Copyright (c) 2026, Shan Torrejos and contributors
 // For license information, please see license.txt
 
-function update_withdrawal_allocation(frm) {
+function update_balay_allocation(frm) {
 	if (frm.doc.docstatus !== 0) return;
 	const quantity_precision = frm.doc.__onload?.quantity_precision ??
 		(cint(frappe.sys_defaults.float_precision) || 3);
@@ -10,7 +10,7 @@ function update_withdrawal_allocation(frm) {
 	const rows = frm.doc.work_orders || [];
 	const quantities = rows.map((row) => Math.max(0, units(row.net_print_qty)));
 	const total = quantities.reduce((sum, qty) => sum + qty, 0);
-	const allowance = units(frm.doc.planned_withdrawal_qty) - total;
+	const allowance = units(frm.doc.planned_balay_qty) - total;
 	// Integer arithmetic keeps proportional rounding identical to the server.
 	const allocations = quantities.map((qty) => total > 0 && allowance >= 0 ?
 		Number(BigInt(allowance) * BigInt(qty) / BigInt(total)) : 0);
@@ -32,7 +32,7 @@ function update_withdrawal_allocation(frm) {
 	rows.forEach((row, index) => {
 		row.allowance_share_pct = total > 0 ? flt(quantities[index] / total * 100, 6) : 0;
 		row.allocated_allowance_qty = allocations[index] / scale;
-		row.withdrawal_qty = (quantities[index] + allocations[index]) / scale;
+		row.balay_qty = (quantities[index] + allocations[index]) / scale;
 	});
 	frm.refresh_field("net_print_qty");
 	frm.refresh_field("allowance_qty");
@@ -55,19 +55,19 @@ frappe.ui.form.on("Balay", {
 		}
 	},
 	refresh(frm) {
-		update_withdrawal_allocation(frm);
+		update_balay_allocation(frm);
 		if (!frm.is_new() && frm.doc.docstatus !== 0) {
 			frm.add_custom_button(__("Material Transfers"), () => {
-				frappe.set_route("List", "Stock Entry", { custom_withdrawal: frm.doc.name });
+				frappe.set_route("List", "Stock Entry", { custom_balay: frm.doc.name });
 			});
 		}
 	},
-	planned_withdrawal_qty: update_withdrawal_allocation,
-	validate: update_withdrawal_allocation,
+	planned_balay_qty: update_balay_allocation,
+	validate: update_balay_allocation,
 });
 
 frappe.ui.form.on("Balay Work Order", {
-	net_print_qty: update_withdrawal_allocation,
-	work_orders_add: update_withdrawal_allocation,
-	work_orders_remove: update_withdrawal_allocation,
+	net_print_qty: update_balay_allocation,
+	work_orders_add: update_balay_allocation,
+	work_orders_remove: update_balay_allocation,
 });
