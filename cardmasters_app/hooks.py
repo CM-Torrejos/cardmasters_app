@@ -94,7 +94,7 @@ app_include_js = [
     "/assets/cardmasters_app/js/workspace_filter_routes.js", # Preserve filter DocTypes in workspace links
     "/assets/cardmasters_app/js/workspace_card_filters.js",
     "/assets/cardmasters_app/js/address_contact_quick_entry_patch.js", # Address patching
-    "/assets/cardmasters_app/js/artist_card/multi_artist_filter.js" # Custom list filter for assigned artists
+    "artist_card_list.bundle.js"
 ]
 
 # Global CSS files loaded in Desk
@@ -187,18 +187,18 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.apply_material_request_reason_account"
         ],
         "validate": [
-            "cardmasters_app.cardmasters_app.doctype.withdrawal.withdrawal.validate_generated_transfer",
+            "cardmasters_app.cardmasters_app.doctype.balay.balay.validate_generated_transfer",
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.before_save_stock_entry" # Set stock consumption accounts
         ],
         "before_cancel": [
-            "cardmasters_app.cardmasters_app.doctype.withdrawal.withdrawal.before_cancel_generated_transfer"
+            "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer"
         ],
         "on_submit": [
             "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_received_date_on_population" # Timestamp batch receive date
         ],
         "on_cancel": [
-            "cardmasters_app.cardmasters_app.doctype.withdrawal.withdrawal.before_cancel_generated_transfer",
+            "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer",
             "cardmasters_app.cardmasters_app.api.return_processing.handle_return_processing_stock_entry_cancel" # Reopen returned item processing status when linked entry is cancelled
         ],
         "before_save": [

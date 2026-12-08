@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class WithdrawalWorkOrder(Document):
+class BalayWorkOrder(Document):
 	pass

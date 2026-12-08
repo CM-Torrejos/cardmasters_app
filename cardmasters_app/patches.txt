@@ -4,6 +4,8 @@
 
 cardmasters_app.cardmasters_app.patches.rename_purchasing_item_particulars
 
+cardmasters_app.cardmasters_app.patches.rename_withdrawal_to_balay
+
 [post_model_sync]
 cardmasters_app.cardmasters_app.patches.add_workspace_card_filters
 cardmasters_app.cardmasters_app.patches.add_workspace_card_counts
