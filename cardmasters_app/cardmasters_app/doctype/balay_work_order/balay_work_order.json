@@ -37,7 +37,7 @@
    "fieldtype": "Percent",
    "label": "Allowance Share (%)",
    "read_only": 1,
-   "description": "This row’s share of total net material quantity; rows for the same work order are combined when assessing that work order’s share.",
+   "description": "This row\u2019s share of total net material quantity; rows for the same work order are combined when assessing that work order\u2019s share.",
    "precision": "6"
   },
   {
@@ -73,7 +73,7 @@
    "options": "Stock Entry",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Separate transfer for this work order’s proportional share of normal allowance. Empty when no allowance is allocated."
+   "description": "Separate transfer for this work order\u2019s proportional share of normal allowance. Empty when no allowance is allocated."
   }
  ],
  "grid_page_length": 50,
@@ -83,7 +83,7 @@
  "modified": "2026-10-12 10:20:29.865758",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
- "name": "Withdrawal Work Order",
+ "name": "Balay Work Order",
  "owner": "Administrator",
  "permissions": [],
  "row_format": "Dynamic",

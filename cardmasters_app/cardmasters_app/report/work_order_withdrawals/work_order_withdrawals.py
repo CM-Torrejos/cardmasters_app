@@ -27,13 +27,14 @@ def execute(filters=None):
     columns = [
         {"fieldname": key, "label": label, "fieldtype": kind, "options": target, "width": width}
         for key, label, kind, target, width in (
-            ("has_withdrawals", _("Has Withdrawals?"), "Data", None, 145),
+            ("has_withdrawals", _("Entry?"), "Data", None, 75),
             ("sales_order", _("Sales Order"), "Link", "Sales Order", 175),
             ("work_order", _("Work Order"), "Link", "Work Order", 175),
             ("workflow_state", _("Workflow State"), "Data", None, 150),
             ("item_name", _("Item Name"), "Data", None, 200),
             ("particulars", _("Particulars"), "Text", None, 300),
             ("withdrawals", _("Withdrawals"), "Text", None, 260),
+            ("balay", _("Balay"), "Text", None, 135),
             ("operations", _("Operations"), "Data", None, 240),
         )
     ]
@@ -64,13 +65,36 @@ def execute(filters=None):
                 operations[child.parent].append(child.operation)
 
         withdrawals = get_withdrawals(names, (filters or {}).get("withdrawal_user"))
+        balays = get_balays(names)
         for row in group:
+            row.balay = "\n".join(balays.get(row.work_order, ()))
             row.operations = ", ".join(operations[row.work_order])
             row.has_withdrawals = _("Yes") if row.work_order in withdrawals else _("No")
             row.withdrawals = "\n".join(withdrawals.get(row.work_order, []))
             if row.particulars and ("<" in row.particulars or "&" in row.particulars):
                 row.particulars = html_to_plain_text(row.particulars)
     return columns, orders
+
+
+def get_balays(work_orders):
+    by_order = defaultdict(list)
+    if not frappe.has_permission("Balay", "read"):
+        return by_order
+
+    links = frappe.get_all(
+        frappe.get_meta("Balay").get_field("work_orders").options,
+        filters={"parenttype": "Balay", "parentfield": "work_orders", "work_order": ["in", work_orders]},
+        fields=["parent", "work_order"], distinct=True, order_by="parent asc, work_order asc",
+    )
+    if links:
+        visible = set(frappe.get_list(
+            "Balay", filters={"name": ["in", sorted({link.parent for link in links})]},
+            pluck="name", limit_page_length=0,
+        ))
+        for link in links:
+            if link.parent in visible:
+                by_order[link.work_order].append(link.parent)
+    return by_order
 
 
 def get_withdrawals(work_orders, user):

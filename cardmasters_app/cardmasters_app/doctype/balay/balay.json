@@ -1,6 +1,6 @@
 {
  "actions": [],
- "allow_rename": 0,
+ "autoname": "format:WD-{YYYY}-{#####}",
  "creation": "2026-10-12 10:13:49.824033",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -36,47 +36,46 @@
    "label": "Withdrawal Details"
   },
   {
+   "description": "Material used for this grouped withdrawal.",
    "fieldname": "item",
    "fieldtype": "Link",
-   "label": "Material",
-   "options": "Item",
    "in_list_view": 1,
-   "description": "Material used for this grouped withdrawal."
+   "label": "Material",
+   "options": "Item"
   },
   {
+   "fetch_from": "item.stock_uom",
    "fieldname": "stock_uom",
    "fieldtype": "Link",
    "label": "Stock UOM",
    "options": "UOM",
-   "fetch_from": "item.stock_uom",
    "read_only": 1
   },
   {
+   "description": "Unit used for this withdrawal. Currently defaults to the item\u2019s stock UOM; unit conversions are not enabled.",
+   "fetch_from": "item.stock_uom",
    "fieldname": "uom",
    "fieldtype": "Link",
    "label": "UOM",
    "options": "UOM",
-   "fetch_from": "item.stock_uom",
-   "read_only": 1,
-   "fetch_if_empty": 0,
-   "description": "Unit used for this withdrawal. Currently defaults to the item\u2019s stock UOM; unit conversions are not enabled."
+   "read_only": 1
   },
   {
    "fieldname": "pass_details_column",
    "fieldtype": "Column Break"
   },
   {
+   "default": "Today",
    "fieldname": "posting_date",
    "fieldtype": "Date",
-   "label": "Posting Date",
-   "default": "Today",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "label": "Posting Date"
   },
   {
+   "default": "Now",
    "fieldname": "posting_time",
    "fieldtype": "Time",
-   "label": "Posting Time",
-   "default": "Now"
+   "label": "Posting Time"
   },
   {
    "fieldname": "company",
@@ -90,11 +89,11 @@
    "label": "Warehouses"
   },
   {
+   "description": "Advanced WIP warehouse holding the material being withdrawn.",
    "fieldname": "source_warehouse",
    "fieldtype": "Link",
    "label": "Source Warehouse",
-   "options": "Warehouse",
-   "description": "Advanced WIP warehouse holding the material being withdrawn."
+   "options": "Warehouse"
   },
   {
    "fieldname": "warehouses_column",
@@ -112,10 +111,10 @@
    "label": "Total Withdrawal Quantity"
   },
   {
+   "description": "Total material quantity for this withdrawal, including net job material and shared allowance, in the selected material\u2019s UOM.",
    "fieldname": "planned_withdrawal_qty",
    "fieldtype": "Float",
    "label": "Total Withdrawal Quantity",
-   "description": "Total material quantity for this withdrawal, including net job material and shared allowance, in the selected material\u2019s UOM.",
    "precision": "6"
   },
   {
@@ -124,11 +123,11 @@
    "label": "Work Orders"
   },
   {
+   "description": "Enter each work order\u2019s total net material quantity included in this withdrawal, excluding shared allowance, in the withdrawal UOM.",
    "fieldname": "work_orders",
    "fieldtype": "Table",
    "label": "Work Orders",
-   "options": "Withdrawal Work Order",
-   "description": "Enter each work order\u2019s total net material quantity included in this withdrawal, excluding shared allowance, in the withdrawal UOM."
+   "options": "Balay Work Order"
   },
   {
    "fieldname": "allocation_section",
@@ -136,20 +135,20 @@
    "label": "Planned Material Allocation"
   },
   {
+   "description": "Total material occupied by the jobs, before allowance.",
    "fieldname": "net_print_qty",
    "fieldtype": "Float",
    "label": "Total Net Material Quantity",
-   "read_only": 1,
-   "description": "Total material occupied by the jobs, before allowance.",
-   "precision": "6"
+   "precision": "6",
+   "read_only": 1
   },
   {
+   "description": "Total withdrawal quantity minus net material quantity. Normal borders and gaps; allocated proportionally to net material usage.",
    "fieldname": "allowance_qty",
    "fieldtype": "Float",
    "label": "Shared Allowance",
-   "read_only": 1,
-   "description": "Total withdrawal quantity minus net material quantity. Normal borders and gaps; allocated proportionally to net material usage.",
-   "precision": "6"
+   "precision": "6",
+   "read_only": 1
   },
   {
    "fieldname": "remarks_section",
@@ -157,10 +156,10 @@
    "label": "Notes"
   },
   {
+   "description": "Withdrawal context. Record extra withdrawals separately, with their reason and a reference to this withdrawal.",
    "fieldname": "remarks",
    "fieldtype": "Small Text",
-   "label": "Remarks",
-   "description": "Withdrawal context. Record extra withdrawals separately, with their reason and a reference to this withdrawal."
+   "label": "Remarks"
   },
   {
    "fieldname": "amendment_section",
@@ -170,10 +169,10 @@
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
-   "options": "Withdrawal",
    "no_copy": 1,
-   "read_only": 1,
+   "options": "Balay",
    "print_hide": 1,
+   "read_only": 1,
    "search_index": 1
   }
  ],
@@ -181,13 +180,16 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-12 10:29:57.465193",
+ "modified": "2026-12-08 09:54:19.279589",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Balay",
+ "naming_rule": "Expression (old style)",
  "owner": "Administrator",
  "permissions": [
   {
+   "amend": 1,
+   "cancel": 1,
    "create": 1,
    "delete": 1,
    "email": 1,
@@ -198,39 +200,36 @@
    "role": "System Manager",
    "share": 1,
    "submit": 1,
-   "write": 1,
-   "cancel": 1,
-   "amend": 1
+   "write": 1
   },
   {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
    "role": "Stock User",
-   "read": 1,
-   "write": 1,
-   "create": 1,
    "submit": 1,
-   "cancel": 1,
-   "amend": 1,
-   "print": 1,
-   "report": 1
+   "write": 1
   },
   {
-   "role": "Stock Manager",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "submit": 1,
-   "cancel": 1,
    "amend": 1,
+   "cancel": 1,
+   "create": 1,
    "print": 1,
-   "report": 1
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager",
+   "submit": 1,
+   "write": 1
   }
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
+ "search_fields": "item,source_warehouse",
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "autoname": "format:WD-{YYYY}-{#####}",
- "search_fields": "item,source_warehouse",
  "track_changes": 1
 }

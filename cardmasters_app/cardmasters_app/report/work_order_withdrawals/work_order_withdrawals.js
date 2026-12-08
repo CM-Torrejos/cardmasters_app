@@ -56,6 +56,11 @@ frappe.query_reports["Work Order Withdrawals"] = {
     },
 
     formatter(value, row, column, data, default_formatter) {
+        if (column.fieldname === "balay" && value) {
+            return value.split("\n").map(name =>
+                "• " + frappe.utils.get_form_link("Balay", name, true, frappe.utils.escape_html(name))
+            ).join("<br>");
+        }
         if (column.fieldtype === "Link") return default_formatter(value, row, column, data);
         return frappe.utils.escape_html(value).replace(/\r?\n/g, "<br>");
     },
