@@ -59,7 +59,7 @@
    "fetch_from": "item.stock_uom",
    "read_only": 1,
    "fetch_if_empty": 0,
-   "description": "Unit used for this withdrawal. Currently defaults to the item’s stock UOM; unit conversions are not enabled."
+   "description": "Unit used for this withdrawal. Currently defaults to the item\u2019s stock UOM; unit conversions are not enabled."
   },
   {
    "fieldname": "pass_details_column",
@@ -115,7 +115,7 @@
    "fieldname": "planned_withdrawal_qty",
    "fieldtype": "Float",
    "label": "Total Withdrawal Quantity",
-   "description": "Total material quantity for this withdrawal, including net job material and shared allowance, in the selected material’s UOM.",
+   "description": "Total material quantity for this withdrawal, including net job material and shared allowance, in the selected material\u2019s UOM.",
    "precision": "6"
   },
   {
@@ -128,7 +128,7 @@
    "fieldtype": "Table",
    "label": "Work Orders",
    "options": "Withdrawal Work Order",
-   "description": "Enter each work order’s total net material quantity included in this withdrawal, excluding shared allowance, in the withdrawal UOM."
+   "description": "Enter each work order\u2019s total net material quantity included in this withdrawal, excluding shared allowance, in the withdrawal UOM."
   },
   {
    "fieldname": "allocation_section",
@@ -184,7 +184,7 @@
  "modified": "2026-10-12 10:29:57.465193",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
- "name": "Withdrawal",
+ "name": "Balay",
  "owner": "Administrator",
  "permissions": [
   {

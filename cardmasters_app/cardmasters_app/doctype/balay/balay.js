@@ -39,7 +39,7 @@ function update_withdrawal_allocation(frm) {
 	frm.refresh_field("work_orders");
 }
 
-frappe.ui.form.on("Withdrawal", {
+frappe.ui.form.on("Balay", {
 	setup(frm) {
 		frm.set_query("item", () => ({ filters: { is_stock_item: 1, disabled: 0 } }));
 		for (const field of ["source_warehouse", "wip_warehouse"]) {
@@ -66,7 +66,7 @@ frappe.ui.form.on("Withdrawal", {
 	validate: update_withdrawal_allocation,
 });
 
-frappe.ui.form.on("Withdrawal Work Order", {
+frappe.ui.form.on("Balay Work Order", {
 	net_print_qty: update_withdrawal_allocation,
 	work_orders_add: update_withdrawal_allocation,
 	work_orders_remove: update_withdrawal_allocation,

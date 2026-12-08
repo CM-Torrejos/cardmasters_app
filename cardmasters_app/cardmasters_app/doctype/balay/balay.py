@@ -12,7 +12,7 @@ from frappe.utils import flt, nowtime
 TRANSFER_PURPOSE = "Material Transfer for Manufacture"
 
 
-class Withdrawal(Document):
+class Balay(Document):
 	def onload(self):
 		self.set_onload("quantity_precision", self.quantity_precision())
 
@@ -45,23 +45,23 @@ class Withdrawal(Document):
 			except (InvalidOperation, ValueError, OverflowError):
 				frappe.throw(_("Material quantities must be finite numbers."))
 
-		withdrawal_qty = units(self.planned_withdrawal_qty)
+		balay_qty = units(self.planned_balay_qty)
 		quantities = [units(row.net_print_qty) for row in self.work_orders]
 		if strict:
-			if withdrawal_qty <= 0:
-				frappe.throw(_("Total Withdrawal Quantity must be greater than zero."))
+			if balay_qty <= 0:
+				frappe.throw(_("Total Balay Quantity must be greater than zero."))
 			if not quantities:
 				frappe.throw(_("Add at least one work order."))
 			for row, qty in zip(self.work_orders, quantities):
 				if not row.work_order or qty <= 0:
 					frappe.throw(_("Row {0}: Work Order and a positive Net Material Quantity are required.").format(row.idx))
 			total = sum(quantities)
-			if total > withdrawal_qty:
-				frappe.throw(_("Total Net Material Quantity cannot exceed Total Withdrawal Quantity."))
+			if total > balay_qty:
+				frappe.throw(_("Total Net Material Quantity cannot exceed Total Balay Quantity."))
 		else:
 			quantities = [max(0, qty) for qty in quantities]
 		total = sum(quantities)
-		allowance = withdrawal_qty - total
+		allowance = balay_qty - total
 		allocations = [0] * len(quantities)
 		if total and allowance >= 0:
 			allocations = [allowance * qty // total for qty in quantities]
@@ -71,13 +71,13 @@ class Withdrawal(Document):
 		self.net_print_qty = total / scale
 		self.allowance_qty = allowance / scale
 		if strict:
-			self.planned_withdrawal_qty = withdrawal_qty / scale
+			self.planned_balay_qty = balay_qty / scale
 		for index, row in enumerate(self.work_orders):
 			if strict:
 				row.net_print_qty = quantities[index] / scale
 			row.allowance_share_pct = round(quantities[index] / total * 100, 6) if total else 0
 			row.allocated_allowance_qty = allocations[index] / scale
-			row.withdrawal_qty = (quantities[index] + allocations[index]) / scale
+			row.balay_qty = (quantities[index] + allocations[index]) / scale
 
 	def before_submit(self):
 		for field in ("item", "company", "source_warehouse", "wip_warehouse", "posting_date"):
@@ -98,14 +98,14 @@ class Withdrawal(Document):
 			warehouse.check_permission("read")
 			if warehouse.company != self.company or warehouse.is_group or warehouse.disabled:
 				frappe.throw(_("Warehouse {0} must be an enabled ledger warehouse in company {1}.").format(name, self.company))
-		self.flags.withdrawal_work_orders = self.get_work_orders(for_submission=True)
-		if frappe.db.exists("Stock Entry", {"custom_withdrawal": self.name, "docstatus": ["<", 2]}):
-			frappe.throw(_("This Withdrawal already has material transfers. Refresh the document."))
+		self.flags.balay_work_orders = self.get_work_orders(for_submission=True)
+		if frappe.db.exists("Stock Entry", {"custom_balay": self.name, "docstatus": ["<", 2]}):
+			frappe.throw(_("This Balay already has material transfers. Refresh the document."))
 		self.check_available_stock()
 
 	def get_work_orders(self, for_submission=False):
 		orders = {}
-		# Stable lock order serializes withdrawals sharing work orders.
+		# Stable lock order serializes balays sharing work orders.
 		for name in sorted({row.work_order for row in self.work_orders if row.work_order}):
 			wo = frappe.get_doc("Work Order", name, for_update=True)
 			wo.check_permission("read")
@@ -121,7 +121,7 @@ class Withdrawal(Document):
 				where work_order=%s and purpose='Manufacture' and docstatus in (0, 1)
 				order by name for update""", name, as_dict=True))
 			if flt(manufacture_qty, 6) >= flt(wo.qty, 6):
-				frappe.throw(_("Work Order {0} already has Manufacture entries covering its full quantity, including drafts. Withdrawal submission or cancellation is not allowed.").format(name))
+				frappe.throw(_("Work Order {0} already has Manufacture entries covering its full quantity, including drafts. Balay submission or cancellation is not allowed.").format(name))
 			orders[name] = wo
 		return orders
 
@@ -133,12 +133,12 @@ class Withdrawal(Document):
 		previous = get_previous_sle(frappe._dict(item_code=self.item, warehouse=self.source_warehouse,
 			posting_date=self.posting_date, posting_time=self.posting_time), for_update=True)
 		available = min(flt(bin_qty), flt(previous.get("qty_after_transaction")))
-		if flt(self.planned_withdrawal_qty, self.quantity_precision()) > flt(available, self.quantity_precision()):
+		if flt(self.planned_balay_qty, self.quantity_precision()) > flt(available, self.quantity_precision()):
 			frappe.throw(_("Insufficient stock of {0} in {1}: available {2}, requested {3} {4}.").format(
-				self.item, self.source_warehouse, available, self.planned_withdrawal_qty, self.uom))
+				self.item, self.source_warehouse, available, self.planned_balay_qty, self.uom))
 
 	def on_submit(self):
-		orders = self.flags.withdrawal_work_orders
+		orders = self.flags.balay_work_orders
 		grouped = defaultdict(list)
 		for row in self.work_orders:
 			grouped[row.work_order].append(row)
@@ -163,21 +163,21 @@ class Withdrawal(Document):
 			"fg_completed_qty": fg_completed_qty,
 			"from_warehouse": self.source_warehouse, "to_warehouse": self.wip_warehouse,
 			"posting_date": self.posting_date, "posting_time": self.posting_time, "set_posting_time": 1,
-			"project": wo.project, "custom_withdrawal": self.name, "custom_withdrawal_component": component,
-			"remarks": _("{0} transfer from Withdrawal {1}.").format(component, self.name)
+			"project": wo.project, "custom_balay": self.name, "custom_balay_component": component,
+			"remarks": _("{0} transfer from Balay {1}.").format(component, self.name)
 				+ ("\n" + self.remarks if self.remarks else "")})
 		details = entry.get_item_details(frappe._dict(item_code=self.item, qty=qty, uom=self.uom))
 		details.update(item_code=self.item, qty=qty, uom=self.uom, stock_uom=self.stock_uom,
 			conversion_factor=1, s_warehouse=self.source_warehouse, t_warehouse=self.wip_warehouse)
 		entry.append("items", details)
-		entry.flags.withdrawal_creation = self.name
+		entry.flags.balay_creation = self.name
 		entry.insert()
 		entry.submit()
 		return entry
 
 	def before_cancel(self):
 		self.get_work_orders()
-		entries = frappe.get_all("Stock Entry", filters={"custom_withdrawal": self.name}, fields=["name", "docstatus"], order_by="creation desc, name desc")
+		entries = frappe.get_all("Stock Entry", filters={"custom_balay": self.name}, fields=["name", "docstatus"], order_by="creation desc, name desc")
 		linked = {row.get(field) for row in self.work_orders
 			for field in ("stock_entry", "allowance_stock_entry") if row.get(field)}
 		if linked != {entry.name for entry in entries}:
@@ -187,20 +187,20 @@ class Withdrawal(Document):
 				frappe.throw(_("Generated transfer {0} is unexpectedly a draft.").format(entry.name))
 			if entry.docstatus == 1:
 				doc = frappe.get_doc("Stock Entry", entry.name, for_update=True)
-				doc.flags.withdrawal_cancellation = self.name
+				doc.flags.balay_cancellation = self.name
 				doc.cancel()
 
 
 def validate_generated_transfer(doc, _method=None):
-	"""Generated transfers must be posted by their owning Withdrawal."""
-	if doc.get("custom_withdrawal") and doc.flags.withdrawal_creation != doc.custom_withdrawal:
-		frappe.throw(_("This material transfer is managed by Withdrawal {0}. Use the Withdrawal to make changes.").format(doc.custom_withdrawal))
+	"""Generated transfers must be posted by their owning Balay."""
+	if doc.get("custom_balay") and doc.flags.balay_creation != doc.custom_balay:
+		frappe.throw(_("This material transfer is managed by Balay {0}. Use the Balay to make changes.").format(doc.custom_balay))
 
 
 def before_cancel_generated_transfer(doc, _method=None):
-	if not doc.get("custom_withdrawal"):
+	if not doc.get("custom_balay"):
 		return
-	if doc.flags.withdrawal_cancellation != doc.custom_withdrawal:
-		frappe.throw(_("Cancel Withdrawal {0} to reverse this generated material transfer.").format(doc.custom_withdrawal))
+	if doc.flags.balay_cancellation != doc.custom_balay:
+		frappe.throw(_("Cancel Balay {0} to reverse this generated material transfer.").format(doc.custom_balay))
 	# Its parent's rows still refer to the transfer until parent cancellation finishes.
-	doc.ignore_linked_doctypes = tuple(doc.get("ignore_linked_doctypes") or ()) + ("Withdrawal Work Order",)
+	doc.ignore_linked_doctypes = tuple(doc.get("ignore_linked_doctypes") or ()) + ("Balay Work Order",)

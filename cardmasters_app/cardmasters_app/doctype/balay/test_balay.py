@@ -4,14 +4,14 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 
-from cardmasters_app.cardmasters_app.doctype.withdrawal.withdrawal import (
-	Withdrawal, before_cancel_generated_transfer, validate_generated_transfer,
+from cardmasters_app.cardmasters_app.doctype.balay.balay import (
+	Balay, before_cancel_generated_transfer, validate_generated_transfer,
 )
 
 
-class TestWithdrawal(TestCase):
+class TestBalay(TestCase):
 	def setUp(self):
-		self.precision = patch.object(Withdrawal, "quantity_precision", return_value=3)
+		self.precision = patch.object(Balay, "quantity_precision", return_value=3)
 		self.precision.start()
 		self.addCleanup(self.precision.stop)
 		self.throw = patch("frappe.throw", side_effect=frappe.ValidationError)
@@ -25,19 +25,19 @@ class TestWithdrawal(TestCase):
 		self.addCleanup(settings.stop)
 
 	def doc(self, quantity, rows):
-		return frappe.get_doc({"doctype": "Withdrawal", "planned_withdrawal_qty": quantity,
+		return frappe.get_doc({"doctype": "Balay", "planned_balay_qty": quantity,
 			"work_orders": [{"work_order": name, "net_print_qty": qty} for name, qty in rows]})
 
 	def test_proportional_allocation_and_duplicate_work_orders(self):
 		doc = self.doc(100, [("WO-A", 25), ("WO-B", 30), ("WO-A", 25)])
 		doc.calculate_allocation(strict=True)
 		self.assertEqual(doc.allowance_qty, 20)
-		self.assertEqual([row.withdrawal_qty for row in doc.work_orders], [31.25, 37.5, 31.25])
+		self.assertEqual([row.balay_qty for row in doc.work_orders], [31.25, 37.5, 31.25])
 
 	def test_rounding_reconciles_in_stock_precision(self):
 		doc = self.doc(1, [("A", .1), ("B", .1), ("C", .1)])
 		doc.calculate_allocation(strict=True)
-		self.assertEqual(sum(Decimal(str(row.withdrawal_qty)) for row in doc.work_orders), Decimal(1))
+		self.assertEqual(sum(Decimal(str(row.balay_qty)) for row in doc.work_orders), Decimal(1))
 		self.assertEqual([row.allocated_allowance_qty for row in doc.work_orders], [.234, .233, .233])
 
 	def test_incomplete_drafts_and_invalid_submission(self):
@@ -52,7 +52,7 @@ class TestWithdrawal(TestCase):
 		doc = self.doc(80, [("A", 50), ("B", 30)])
 		doc.calculate_allocation(strict=True)
 		self.assertEqual(doc.allowance_qty, 0)
-		self.assertEqual([row.withdrawal_qty for row in doc.work_orders], [50, 30])
+		self.assertEqual([row.balay_qty for row in doc.work_orders], [50, 30])
 
 	def test_nonfinite_quantities_rejected(self):
 		for quantity in (float("nan"), float("inf")):
@@ -78,16 +78,16 @@ class TestWithdrawal(TestCase):
 				self.assertIn("docstatus in (0, 1)", db.sql.call_args.args[0])
 
 	def test_generated_transfers_cannot_be_edited_or_cancelled_independently(self):
-		doc = frappe._dict(custom_withdrawal="WD-1", flags=frappe._dict())
+		doc = frappe._dict(custom_balay="WD-1", flags=frappe._dict())
 		with self.assertRaises(frappe.ValidationError):
 			validate_generated_transfer(doc)
 		with self.assertRaises(frappe.ValidationError):
 			before_cancel_generated_transfer(doc)
-		doc.flags.withdrawal_creation = "WD-1"
+		doc.flags.balay_creation = "WD-1"
 		validate_generated_transfer(doc)
-		doc.flags.withdrawal_cancellation = "WD-1"
+		doc.flags.balay_cancellation = "WD-1"
 		before_cancel_generated_transfer(doc)
-		self.assertIn("Withdrawal Work Order", doc.ignore_linked_doctypes)
+		self.assertIn("Balay Work Order", doc.ignore_linked_doctypes)
 
 	def test_closed_unsubmitted_and_incompatible_work_orders_rejected(self):
 		doc = self.doc(10, [("A", 5)])
@@ -107,8 +107,8 @@ class TestWithdrawal(TestCase):
 	def test_quantity_precision_reconciles_header_and_rows(self):
 		doc = self.doc(1.00049, [("A", .30049), ("B", .40049)])
 		doc.calculate_allocation(strict=True)
-		self.assertEqual(doc.planned_withdrawal_qty, 1)
-		self.assertEqual(sum(Decimal(str(row.withdrawal_qty)) for row in doc.work_orders), Decimal(1))
+		self.assertEqual(doc.planned_balay_qty, 1)
+		self.assertEqual(sum(Decimal(str(row.balay_qty)) for row in doc.work_orders), Decimal(1))
 
 	def test_submission_groups_rows_and_uses_zero_bom_qty_for_additional_material(self):
 		doc = self.doc(10, [("A", 2), ("A", 3), ("B", 3)])
@@ -119,7 +119,7 @@ class TestWithdrawal(TestCase):
 		doc.wip_warehouse = "WIP"
 		doc.stock_uom = doc.uom = "Inch"
 		doc.calculate_allocation(strict=True)
-		doc.flags.withdrawal_work_orders = {
+		doc.flags.balay_work_orders = {
 			name: frappe._dict(name=name, qty=2, bom_no="BOM", project=None) for name in ("A", "B")
 		}
 		entries = []
@@ -139,11 +139,11 @@ class TestWithdrawal(TestCase):
 				self.assertEqual(db_set.call_count, 6)
 		self.assertEqual(len(entries), 4)
 		self.assertEqual([entry.append.call_args.args[1].qty for entry in entries], [5, 1.25, 3, .75])
-		self.assertEqual([entry.update.call_args.args[0]["custom_withdrawal_component"] for entry in entries],
+		self.assertEqual([entry.update.call_args.args[0]["custom_balay_component"] for entry in entries],
 			["Net Material", "Allowance", "Net Material", "Allowance"])
 		for entry in entries:
 			self.assertEqual(entry.update.call_args.args[0]["fg_completed_qty"], 0)
-			self.assertEqual(entry.update.call_args.args[0]["custom_withdrawal"], doc.name)
+			self.assertEqual(entry.update.call_args.args[0]["custom_balay"], doc.name)
 			entry.insert.assert_called_once()
 			entry.submit.assert_called_once()
 
@@ -155,7 +155,7 @@ class TestWithdrawal(TestCase):
 				doc.name = "WD-TEST"
 				doc.calculate_allocation(strict=True)
 				wo = frappe._dict(name="A", qty=2)
-				doc.flags.withdrawal_work_orders = {"A": wo}
+				doc.flags.balay_work_orders = {"A": wo}
 				with patch("frappe.db", new=MagicMock()) as db, \
 					patch.object(doc, "create_transfer", return_value=frappe._dict(name="STE")) as create, \
 					patch("frappe.model.document.Document.db_set") as db_set:
@@ -180,4 +180,4 @@ class TestWithdrawal(TestCase):
 					doc.before_cancel()
 				for entry in transfers.values():
 					entry.cancel.assert_called_once()
-					self.assertEqual(entry.flags.withdrawal_cancellation, doc.name)
+					self.assertEqual(entry.flags.balay_cancellation, doc.name)
