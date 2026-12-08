@@ -6,3 +6,4 @@ tags
 node_modules
 __pycache__
 frappe-start
+/cardmasters_app/public/dist/
