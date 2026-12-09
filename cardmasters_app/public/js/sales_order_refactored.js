@@ -122,6 +122,14 @@
 			
 		},
 		
+		custom_delivery_time(frm) {
+			if (frm.doc.custom_delivery_time) {
+				return Promise.all(frm.doc.items.map(row =>
+					frappe.model.set_value(row.doctype, row.name, "custom_delivery_time", frm.doc.custom_delivery_time)
+				));
+			}
+		},
+
 		custom_payment_method: function(frm) {
 			if (frm.doc.custom_payment_method === 'Credit Memo') {
 				return frm.set_value('custom_sponsored', 1);
@@ -173,6 +181,11 @@
 	});
 
 	frappe.ui.form.on('Sales Order Item', {
+        items_add(frm, cdt, cdn) {
+            if (frm.doc.custom_delivery_time) {
+                return frappe.model.set_value(cdt, cdn, "custom_delivery_time", frm.doc.custom_delivery_time);
+            }
+        },
         item_code(frm, cdt, cdn) {
             let row = locals[cdt][cdn];
 
@@ -246,12 +259,17 @@
 		}
 
 		const escape = frappe.utils.escape_html;
-		const date = frappe.datetime.str_to_user(preview.delivery_date);
-		const documents = preview.documents.map(({doctype, name, old_deadline}) => {
-			const old_date = old_deadline ? frappe.datetime.str_to_user(old_deadline.slice(0, 10)) : __("No deadline");
-			return `<li>${escape(__(doctype))} ${escape(name)} (${escape(old_date)})</li>`;
-		}).join("");
-		const message = `<p>${__("Are you sure you want to set the deadline to {0} for these documents?", [escape(date)])}</p>
+		const display = values => {
+			const date = values.delivery_date ?? values.custom_delivery_date;
+			const time = values.delivery_time ?? values.custom_delivery_time;
+			const parts = [date ? frappe.datetime.str_to_user(date) : __("No date")];
+			parts.push(time || __("No time"));
+			return escape(parts.join(" · "));
+		};
+		const documents = preview.documents.map(({doctype, name, old, new: proposed}) =>
+			`<li>${escape(__(doctype))} ${escape(name)}: ${display(old)} → ${display(proposed)}</li>`
+		).join("");
+		const message = `<p>${__("Apply these delivery schedule changes?")}</p>
 			<ul style="max-height: 16rem; overflow-y: auto;">${documents}</ul>`;
 
 		frappe.confirm(message, async () => {
@@ -310,6 +328,7 @@
 						name: d.name,
 						item_code: d.item_code,
 						delivery_date: d.delivery_date,
+						custom_delivery_time: d.custom_delivery_time,
 						schedule_date: d.schedule_date,
 						conversion_factor: d.conversion_factor,
 						qty: d.qty,
@@ -410,6 +429,7 @@
 						},
 					},
 					{ fieldtype: "Date", fieldname: "delivery_date", in_list_view: 1, label: __("Delivery Date"), reqd: 1 },
+					{ fieldtype: "Time", fieldname: "custom_delivery_time", in_list_view: 1, label: __("Delivery Time"), default: frm.doc.custom_delivery_time },
 					{ fieldtype: "Float", fieldname: "conversion_factor", label: __("Conversion Factor"), precision: get_precision("conversion_factor") },
 					{ fieldtype: "Float", fieldname: "qty", default: 0, read_only: 0, in_list_view: 1, label: __("Qty"), precision: get_precision("qty") },
 					{ fieldtype: "Currency", fieldname: "rate", options: "currency", default: 0, read_only: 0, in_list_view: 1, label: __("Rate"), precision: get_precision("rate") },

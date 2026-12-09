@@ -42,7 +42,7 @@ def get_sales_order_item_work_order_defaults(so_detail):
     return frappe.db.get_value(
         "Sales Order Item",
         so_detail,
-        ["bom_no", "custom_item_specifics", "custom_particulars"],
+        ["bom_no", "custom_item_specifics", "custom_particulars", "delivery_date", "custom_delivery_time"],
         as_dict=True,
     ) or {}
 
@@ -74,6 +74,11 @@ def get_material_request_item_work_order_defaults(material_request, material_req
     if row.get("sales_order"):
         sales_order_customer = frappe.db.get_value("Sales Order", row.sales_order, "customer")
 
+    schedule = frappe.db.get_value(
+        "Sales Order Item", {"parent": row.sales_order, "name": row.sales_order_item},
+        ["delivery_date", "custom_delivery_time"], as_dict=True,
+    ) if row.sales_order_item else {}
+
     has_batch = bool(row.get("batch_no")) or bool(
         frappe.db.get_value("Item", row.item_code, "has_batch_no")
     )
@@ -89,6 +94,8 @@ def get_material_request_item_work_order_defaults(material_request, material_req
         "wip_warehouse": default_wip_warehouse,
         "description": row.description,
         "stock_uom": row.stock_uom,
+        "custom_delivery_date": (schedule or {}).get("delivery_date"),
+        "custom_delivery_time": (schedule or {}).get("custom_delivery_time"),
         "expected_delivery_date": row.schedule_date,
         "sales_order": row.get("sales_order"),
         "sales_order_item": row.get("sales_order_item"),

@@ -5,8 +5,8 @@
    "label": "Monthly Sales"
   }
  ],
- "content": "[{\"id\":\"skQ3FFOoh3\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Monthly Sales\",\"col\":12}},{\"id\":\"AUyLTPfUA5\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Access</b></span>\",\"col\":12}},{\"id\":\"mHSxd-xEfe\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Sales Order\",\"col\":3}},{\"id\":\"yU2X8rr2zz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Quotation\",\"col\":3}},{\"id\":\"NNoApKScgC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create MR\",\"col\":3}},{\"id\":\"chADzTNGmt\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Calendar\",\"col\":3}},{\"id\":\"0Bd4irD1Sf\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Sales Report\",\"col\":3}},{\"id\":\"1k4mGOmKmG\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Saless Report Itemized\",\"col\":3}},{\"id\":\"xWifzamNL0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip\",\"col\":3}},{\"id\":\"NM2G1CIju8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Finished Goods (In Claiming)\",\"col\":3}},{\"id\":\"MyQueNL9sC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready\",\"col\":3}},{\"id\":\"7pn9sLnIOC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monitoring\",\"col\":3}},{\"id\":\"i6HeNEruJM\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monthly Report\",\"col\":3}},{\"id\":\"ey3vzn4Cgv\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Insights\",\"col\":3}},{\"id\":\"De-q3KbGmp\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready 2.0\",\"col\":3}},{\"id\":\"9wkBlROhxD\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order (Employees)\",\"col\":3}},{\"id\":\"Bfm_F9qeEM\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"VMMh1TMsHI\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"8_-LoKlvPo\",\"type\":\"card\",\"data\":{\"card_name\":\"Customer Data\",\"col\":4}},{\"id\":\"AK06-bvAXA\",\"type\":\"card\",\"data\":{\"card_name\":\"Items and Stock\",\"col\":4}},{\"id\":\"_X6fD5-O-l\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales Tools\",\"col\":4}},{\"id\":\"CmBfejI5ih\",\"type\":\"card\",\"data\":{\"card_name\":\"Relevant Reports & Monitoring\",\"col\":4}},{\"id\":\"QiDCgLgwxA\",\"type\":\"card\",\"data\":{\"card_name\":\"Standard Report\",\"col\":4}}]",
- "creation": "2026-11-27 10:44:32.959481",
+ "content": "[{\"id\":\"skQ3FFOoh3\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Monthly Sales\",\"col\":12}},{\"id\":\"AUyLTPfUA5\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Access</b></span>\",\"col\":12}},{\"id\":\"mHSxd-xEfe\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Sales Order\",\"col\":3}},{\"id\":\"yU2X8rr2zz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create Quotation\",\"col\":3}},{\"id\":\"NNoApKScgC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Create MR\",\"col\":3}},{\"id\":\"chADzTNGmt\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Calendar\",\"col\":3}},{\"id\":\"0Bd4irD1Sf\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Sales Report\",\"col\":3}},{\"id\":\"1k4mGOmKmG\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Easy Field Saless Report Itemized\",\"col\":3}},{\"id\":\"xWifzamNL0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip\",\"col\":3}},{\"id\":\"NM2G1CIju8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Finished Goods (In Claiming)\",\"col\":3}},{\"id\":\"MyQueNL9sC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready\",\"col\":3}},{\"id\":\"7pn9sLnIOC\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monitoring\",\"col\":3}},{\"id\":\"i6HeNEruJM\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Field Sales Monthly Report\",\"col\":3}},{\"id\":\"ey3vzn4Cgv\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Insights\",\"col\":3}},{\"id\":\"De-q3KbGmp\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Damage Slip Export Ready 2.0\",\"col\":3}},{\"id\":\"9wkBlROhxD\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Order (Employees)\",\"col\":3}},{\"id\":\"Bfm_F9qeEM\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"VMMh1TMsHI\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"8_-LoKlvPo\",\"type\":\"card\",\"data\":{\"card_name\":\"Customer Data\",\"col\":4}},{\"id\":\"AK06-bvAXA\",\"type\":\"card\",\"data\":{\"card_name\":\"Items and Stock\",\"col\":4}},{\"id\":\"_X6fD5-O-l\",\"type\":\"card\",\"data\":{\"card_name\":\"Sales Tools\",\"col\":4}},{\"id\":\"CmBfejI5ih\",\"type\":\"card\",\"data\":{\"card_name\":\"Relevant Reports & Monitoring\",\"col\":4}},{\"id\":\"bSDXQRI4NV\",\"type\":\"card\",\"data\":{\"card_name\":\"Standard Reports\",\"col\":4}}]",
+ "creation": "2026-12-09 08:43:03.462190",
  "custom_blocks": [],
  "docstatus": 0,
  "doctype": "Workspace",
@@ -535,8 +535,8 @@
    "custom_card_show_count": 0,
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Standard Report",
-   "link_count": 6,
+   "label": "Standard Reports",
+   "link_count": 7,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -606,6 +606,18 @@
    "custom_card_show_count": 0,
    "hidden": 0,
    "is_query_report": 1,
+   "label": "Standard Pending Operations per Sales Order Query",
+   "link_count": 0,
+   "link_to": "Standard Pending Operations per Sales Order Query",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "custom_card_count_color": "Grey",
+   "custom_card_show_count": 0,
+   "hidden": 0,
+   "is_query_report": 1,
    "label": "Sales Report with cancelled",
    "link_count": 0,
    "link_to": "Sales Report with cancelled",
@@ -614,7 +626,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-27 15:00:40.787156",
+ "modified": "2026-12-09 10:54:25.526948",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Sales Department",
