@@ -260,9 +260,10 @@
 
 		const escape = frappe.utils.escape_html;
 		const display = values => {
-			const date = values.deadline || values.custom_delivery_date;
+			const date = values.delivery_date ?? values.custom_delivery_date;
+			const time = values.delivery_time ?? values.custom_delivery_time;
 			const parts = [date ? frappe.datetime.str_to_user(date) : __("No date")];
-			if ("custom_delivery_time" in values) parts.push(values.custom_delivery_time || __("No time"));
+			parts.push(time || __("No time"));
 			return escape(parts.join(" · "));
 		};
 		const documents = preview.documents.map(({doctype, name, old, new: proposed}) =>

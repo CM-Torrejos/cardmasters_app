@@ -522,7 +522,7 @@ def _deadline_sync_preview(sales_order, for_update=False):
     items = {item.name: item for item in order.items}
     cards = frappe.db.get_values(
         "Artist Card", {"sales_order": order.name, "docstatus": ["<", 2]},
-        ["name", "deadline"], as_dict=True, order_by="name", for_update=for_update,
+        ["name", "delivery_date", "delivery_time"], as_dict=True, order_by="name", for_update=for_update,
     )
     work_order = frappe.qb.DocType("Work Order")
     links = work_order.sales_order_item.isin(list(items)) | (
@@ -551,23 +551,22 @@ def _deadline_sync_preview(sales_order, for_update=False):
             frappe.get_doc(doctype, name).check_permission("write")
             documents.append(dict(doctype=doctype, name=name, old=old, new=new, item=item))
 
-    def schedule(date, time):
+    def schedule(date, time, prefix=""):
         return {
-            "custom_delivery_date": str(getdate(date)) if date else None,
-            "custom_delivery_time": str(get_time(time)) if time not in (None, "") else None,
+            f"{prefix}delivery_date": str(getdate(date)) if date else None,
+            f"{prefix}delivery_time": str(get_time(time)) if time not in (None, "") else None,
         }
 
-    if order.delivery_date:
-        for card in cards:
-            add_change("Artist Card", card.name,
-                       {"deadline": str(getdate(card.deadline)) if card.deadline else None},
-                       {"deadline": str(getdate(order.delivery_date))})
+    # Artist Cards reference the whole Sales Order and have one delivery schedule.
+    for card in cards:
+        add_change("Artist Card", card.name, schedule(card.delivery_date, card.delivery_time),
+                   schedule(order.delivery_date, order.custom_delivery_time))
 
     if items:
         for wo in (query.for_update() if for_update else query).run(as_dict=True):
             parent, detail = sales_item_link(wo)
             item = items.get(detail)
             if item and (not parent or parent == order.name):
-                add_change("Work Order", wo.name, schedule(wo.custom_delivery_date, wo.custom_delivery_time),
-                           schedule(item.delivery_date, item.custom_delivery_time), item.name)
+                add_change("Work Order", wo.name, schedule(wo.custom_delivery_date, wo.custom_delivery_time, "custom_"),
+                           schedule(item.delivery_date, item.custom_delivery_time, "custom_"), item.name)
     return {"documents": documents}
