@@ -12,6 +12,17 @@ CONTACT_FIELDS = ("contact_person", "contact_display", "contact_phone", "contact
 CUSTOMER_DETAIL_LINKS = (*ADDRESS_FIELDS, "contact_person")
 
 
+def ensure_history_field():
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+    # Eligibility must be set at insertion, never as a default for historical orders.
+    create_custom_fields({"Sales Order": [{
+        "fieldname": HISTORY_FIELD, "label": "Customer Edit History", "fieldtype": "Small Text",
+        "insert_after": "customer_name", "hidden": 1, "read_only": 1, "allow_on_submit": 1,
+        "no_copy": 1, "print_hide": 1, "report_hide": 1,
+    }]})
+
+
 def customer_correction_history(order, fields, selections):
     changes = []
     for field, label in (("customer", _("Customer")), ("contact_person", _("Contact")),
@@ -114,8 +125,17 @@ def record_downstream_document(doc, method=None):
 def customer_edit_status(sales_order: str):
     order = frappe.get_doc("Sales Order", sales_order)
     order.check_permission("read")
+    state = order.get(HISTORY_FIELD)
+    reason = None
+    if not order.meta.has_field(HISTORY_FIELD):
+        reason = _("Customer editing is locked because the tracking field is missing. An administrator must migrate this site.")
+    elif not state:
+        reason = _("Customer editing is locked because this order has no eligibility history from creation.")
+    elif state != ELIGIBLE:
+        reason = _("Customer editing is locked because a downstream document was linked to this order.")
     return {
-        "locked": order.get(HISTORY_FIELD) != ELIGIBLE,
+        "locked": state != ELIGIBLE,
+        "lock_reason": reason,
         "customer": order.customer,
         "modified": str(order.modified),
         "customer_details": {field: order.get(field) for field in CUSTOMER_DETAIL_LINKS},

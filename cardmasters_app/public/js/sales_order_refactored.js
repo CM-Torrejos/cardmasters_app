@@ -431,7 +431,7 @@
 						...(status.locked ? [{
 							fieldtype: "HTML",
 							fieldname: "customer_lock_message",
-							options: __("Customer edit is permanently locked.")
+							options: frappe.utils.escape_html(status.lock_reason || __("Customer edit is permanently locked."))
 						}] : [{
 							fieldtype: "Link", fieldname: "new_customer", label: __("Customer"),
 							options: "Customer", default: status.customer, reqd: 1,
