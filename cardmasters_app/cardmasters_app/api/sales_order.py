@@ -502,13 +502,42 @@ def sync_deadlines(sales_order: str, preview: str | dict):
         frappe.throw(_("The delivery schedule or linked documents changed. Open Sync Deadlines again."))
 
     for row in current["documents"]:
-        frappe.db.set_value(row["doctype"], row["name"], row["new"])
+        changes = {field: value for field, value in row["new"].items() if row["old"][field] != value}
+        frappe.db.set_value(row["doctype"], row["name"], changes)
         frappe.get_doc(row["doctype"], row["name"]).add_comment(
             "Info",
             _("Delivery schedule synced from Sales Order {0}.").format(escape_html(sales_order)),
         )
 
     return len(current["documents"])
+
+
+def _check_deadline_permissions(doc, old, new):
+    doc.check_permission("read")
+    if frappe.session.user == "Administrator":
+        return
+
+    roles = frappe.get_roles()
+    rules = [
+        rule for rule in doc.meta.permissions
+        if rule.role in roles and (not rule.if_owner or doc.owner == frappe.session.user)
+    ]
+    for field, value in new.items():
+        df = doc.meta.get_field(field)
+        if not df.permlevel:
+            if old[field] != value:
+                doc.check_permission("write")
+            continue
+
+        # Preview displays both fields. Apply writes only the fields that changed.
+        level_rules = [rule for rule in rules if rule.permlevel == df.permlevel]
+        if not any(rule.read for rule in level_rules) or (
+            old[field] != value and not any(rule.write for rule in level_rules)
+        ):
+            frappe.throw(
+                _("Insufficient permission to sync {0} on {1} {2}.").format(_(df.label), _(doc.doctype), doc.name),
+                frappe.PermissionError,
+            )
 
 
 def _deadline_sync_preview(sales_order, for_update=False):
@@ -548,7 +577,7 @@ def _deadline_sync_preview(sales_order, for_update=False):
 
     def add_change(doctype, name, old, new, item=None):
         if old != new:
-            frappe.get_doc(doctype, name).check_permission("write")
+            _check_deadline_permissions(frappe.get_doc(doctype, name), old, new)
             documents.append(dict(doctype=doctype, name=name, old=old, new=new, item=item))
 
     def schedule(date, time, prefix=""):
