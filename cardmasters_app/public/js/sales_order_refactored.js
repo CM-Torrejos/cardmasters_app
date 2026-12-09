@@ -59,6 +59,7 @@
 		},
 
 		onload: function(frm) {
+			cardmasters.utils.setup_update_details_history(frm);
 			set_branch_from_current_user_employee(frm);
 
 			if (frm.is_new() && frm.doc.branch) {

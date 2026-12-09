@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
-from frappe.utils import flt, nowdate
+from bs4 import BeautifulSoup
+from frappe.utils import escape_html, flt, nowdate
 
 from cardmasters_app.cardmasters_app.services.particulars import prepare_particulars
 
@@ -216,9 +217,53 @@ def update_work_order_operations(doc, operations):
     doc.set("operations", updated_rows)
 
 
+def _field_change(label, value):
+    if value is None or value == "":
+        return _("cleared {0}.").format(label)
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    text = str(value)
+    if len(text) > 100:
+        text = text[:99].rstrip() + "…"
+    return _("changed the value of {0} to {1}.").format(label, escape_html(text))
+
+
+def _operation_history(previous, rows):
+    changes = []
+    current_names = {row.name for row in rows}
+    for name, old in previous.items():
+        if name not in current_names:
+            changes.append(_("removed operation {0} (row {1}).").format(escape_html(old.operation), old.idx))
+
+    retained = [name for name in previous if name in current_names]
+    current_order = [row.name for row in rows if row.name in previous]
+    if current_order != retained:
+        changes.append(_("changed the order of operations to {0}.").format(
+            ", ".join(escape_html(row.operation) for row in rows)
+        ))
+    for row in rows:
+        operation = escape_html(row.operation)
+        if row.name not in previous:
+            changes.append(_("added operation {0} (row {1}).").format(operation, row.idx))
+            continue
+        old = previous[row.name]
+        current = row.get_valid_dict()
+        for field in (*EDITABLE_OPERATION_FIELDS, "is_subcontracting_operation"):
+            value = current.get(field)
+            if (old.get(field) or "") == (value or ""):
+                continue
+            label = _("{0} in operation row {1} ({2})").format(
+                _(row.meta.get_label(field)), row.idx, operation
+            )
+            if field == "is_subcontracting_operation":
+                value = _("Yes") if value else _("No")
+            changes.append(_field_change(label, value))
+    return changes
+
+
 def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None):
     # 1. Load the document and basic variables
-    doc = frappe.get_doc("Work Order", docname)
+    doc = frappe.get_doc("Work Order", docname, for_update=True)
     doc.check_permission("write")
 
     qty = flt(qty)
@@ -243,12 +288,8 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
     changes = []
 
     if operations is not None:
-        old_operation_count = len(doc.get("operations") or [])
+        previous_operations = {row.name: row.get_valid_dict() for row in doc.operations}
         update_work_order_operations(doc, operations)
-        new_operation_count = len(doc.get("operations") or [])
-        changes.append(
-            f"Operations updated ({old_operation_count} to {new_operation_count} rows)"
-        )
 
     # --- UPDATE QUANTITY & CHILD BOM ITEMS ---
     if qty != old_qty:
@@ -282,7 +323,7 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
             else:
                 frappe.db.set_value("Work Order Item", item.name, update_dict)
         
-        changes.append(f"Qty from {old_qty} to {qty}")
+        changes.append(_field_change(_("Quantity"), qty))
 
     # --- UPDATE EXISTING STOCK ENTRIES ---
     stock_entries = frappe.get_all("Stock Entry", 
@@ -296,6 +337,8 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
             
 
     # --- UPDATE CUSTOM FIELDS AND OPERATIONS ---
+    old_specifics = doc.custom_item_specifics or ""
+    old_particulars = doc.custom_particulars or ""
     doc.custom_item_specifics = item_specifics or ""
     doc.custom_particulars = particulars or ""
 
@@ -304,16 +347,28 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
         # the controlled child-table update while retaining normal Work Order validation.
         doc.flags.ignore_validate_update_after_submit = True
         doc.save(ignore_permissions=True)
+        changes.extend(_operation_history(previous_operations, doc.operations))
     else:
+        doc.custom_particulars = prepare_particulars(doc, doc.custom_particulars)
         frappe.db.set_value("Work Order", docname, {
             "custom_item_specifics": doc.custom_item_specifics,
-            "custom_particulars": prepare_particulars(doc, doc.custom_particulars)
+            "custom_particulars": doc.custom_particulars
         })
 
-    # --- REFRESH & CACHE CLEAR ---
+    if old_specifics != (doc.custom_item_specifics or ""):
+        changes.append(_field_change(_("Item Specifics"), doc.custom_item_specifics))
+    if old_particulars != (doc.custom_particulars or ""):
+        before, after = (BeautifulSoup(value or "", "html.parser") for value in (old_particulars, doc.custom_particulars))
+        text = after.get_text(" ", strip=True)
+        if before.get_text(" ", strip=True) != text and (text or not after.find("img")):
+            changes.append(_field_change(_("Particulars"), text))
+        elif before.get_text(strip=True) or text or before.find("img") or after.find("img"):
+            changes.append(_("updated Particulars.") if text or after.find("img") else _("cleared Particulars."))
+
+    for change in changes:
+        doc.add_comment("Info", text=f'<span class="cm-work-order-update">{change}</span>')
+
     if changes or item_specifics is not None or particulars is not None:
-        change_summary = ", ".join(changes) or "Work Order details"
-        doc.add_comment("Edit", text=f"Updated: {change_summary}")
         frappe.clear_cache(doctype="Work Order")
         frappe.clear_document_cache("Work Order", docname)
     

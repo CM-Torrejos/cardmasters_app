@@ -12,6 +12,25 @@ CONTACT_FIELDS = ("contact_person", "contact_display", "contact_phone", "contact
 CUSTOMER_DETAIL_LINKS = (*ADDRESS_FIELDS, "contact_person")
 
 
+def customer_correction_history(order, fields, selections):
+    changes = []
+    for field, label in (("customer", _("Customer")), ("contact_person", _("Contact")),
+                         ("customer_address", _("Billing Address")), ("shipping_address_name", _("Shipping Address"))):
+        if field not in fields or (field != "customer" and field not in selections):
+            continue
+        value = fields[field]
+        if (order.get(field) or "") == (value or ""):
+            continue
+        if value:
+            display_field = {"customer": "customer_name", "contact_person": "contact_display"}.get(field)
+            display = fields.get(display_field) or value
+            text = _("changed the value of {0} to {1}.").format(label, escape_html(display))
+        else:
+            text = _("cleared {0}.").format(label)
+        changes.append(f'<span class="cm-customer-correction">{text}</span>')
+    return changes
+
+
 def sync_artist_customer(doc, method=None):
     if doc.sales_order:
         doc.customer = frappe.db.get_value("Sales Order", doc.sales_order, "customer", for_update=True)
@@ -163,6 +182,7 @@ def correct_customer(name, expected_customer, new_customer=None, customer_detail
 
     if not fields:
         return
+    history = customer_correction_history(order, fields, customer_details)
     order.update(fields)
     order.check_permission("write")
     order.validate_party_address_and_contact()
@@ -171,9 +191,8 @@ def correct_customer(name, expected_customer, new_customer=None, customer_detail
         order.validate_po()
         order.validate_currency()
     frappe.db.set_value("Sales Order", name, fields)
-    if customer_details:
-        labels = ", ".join(_(order.meta.get_label(field)) for field in customer_details)
-        order.add_comment("Info", _("Updated {0} through Update Items.").format(escape_html(labels)))
+    for change in history:
+        order.add_comment("Info", change)
     if not customer_changed:
         return
 
@@ -181,7 +200,6 @@ def correct_customer(name, expected_customer, new_customer=None, customer_detail
     message = _("Customer changed from {0} to {1} through Update Items.").format(
         escape_html(expected_customer), escape_html(new_customer)
     )
-    order.add_comment("Info", message)
     for card in frappe.db.get_values("Artist Card", {"sales_order": name}, "name", pluck=True, for_update=True):
         frappe.db.set_value("Artist Card", card, "customer", new_customer)
         frappe.get_doc("Artist Card", card).add_comment("Info", message)
