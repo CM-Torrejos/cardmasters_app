@@ -85,6 +85,7 @@ override_doctype_class = {
 
 # Global JS files loaded in Desk
 app_include_js = [
+    "/assets/cardmasters_app/js/comment_image_preview.js",
     "/assets/cardmasters_app/js/notification_badge.js",
     "/assets/cardmasters_app/js/soa_preview.js",
     "/assets/cardmasters_app/js/utils.js",
