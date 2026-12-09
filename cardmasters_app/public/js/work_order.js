@@ -38,6 +38,7 @@ frappe.ui.form.on('Work Order', {
 	},
 
 	onload: function(frm) {
+		cardmasters.utils.setup_update_details_history(frm);
 		autofill_work_order_batch_source_fields(frm);
 	},
 

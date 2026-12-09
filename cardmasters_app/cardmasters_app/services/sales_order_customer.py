@@ -12,6 +12,36 @@ CONTACT_FIELDS = ("contact_person", "contact_display", "contact_phone", "contact
 CUSTOMER_DETAIL_LINKS = (*ADDRESS_FIELDS, "contact_person")
 
 
+def ensure_history_field():
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+    # Eligibility must be set at insertion, never as a default for historical orders.
+    create_custom_fields({"Sales Order": [{
+        "fieldname": HISTORY_FIELD, "label": "Customer Edit History", "fieldtype": "Small Text",
+        "insert_after": "customer_name", "hidden": 1, "read_only": 1, "allow_on_submit": 1,
+        "no_copy": 1, "print_hide": 1, "report_hide": 1,
+    }]})
+
+
+def customer_correction_history(order, fields, selections):
+    changes = []
+    for field, label in (("customer", _("Customer")), ("contact_person", _("Contact")),
+                         ("customer_address", _("Billing Address")), ("shipping_address_name", _("Shipping Address"))):
+        if field not in fields or (field != "customer" and field not in selections):
+            continue
+        value = fields[field]
+        if (order.get(field) or "") == (value or ""):
+            continue
+        if value:
+            display_field = {"customer": "customer_name", "contact_person": "contact_display"}.get(field)
+            display = fields.get(display_field) or value
+            text = _("changed the value of {0} to {1}.").format(label, escape_html(display))
+        else:
+            text = _("cleared {0}.").format(label)
+        changes.append(f'<span class="cm-customer-correction">{text}</span>')
+    return changes
+
+
 def sync_artist_customer(doc, method=None):
     if doc.sales_order:
         doc.customer = frappe.db.get_value("Sales Order", doc.sales_order, "customer", for_update=True)
@@ -95,8 +125,17 @@ def record_downstream_document(doc, method=None):
 def customer_edit_status(sales_order: str):
     order = frappe.get_doc("Sales Order", sales_order)
     order.check_permission("read")
+    state = order.get(HISTORY_FIELD)
+    reason = None
+    if not order.meta.has_field(HISTORY_FIELD):
+        reason = _("Customer editing is locked because the tracking field is missing. An administrator must migrate this site.")
+    elif not state:
+        reason = _("Customer editing is locked because this order has no eligibility history from creation.")
+    elif state != ELIGIBLE:
+        reason = _("Customer editing is locked because a downstream document was linked to this order.")
     return {
-        "locked": order.get(HISTORY_FIELD) != ELIGIBLE,
+        "locked": state != ELIGIBLE,
+        "lock_reason": reason,
         "customer": order.customer,
         "modified": str(order.modified),
         "customer_details": {field: order.get(field) for field in CUSTOMER_DETAIL_LINKS},
@@ -163,6 +202,7 @@ def correct_customer(name, expected_customer, new_customer=None, customer_detail
 
     if not fields:
         return
+    history = customer_correction_history(order, fields, customer_details)
     order.update(fields)
     order.check_permission("write")
     order.validate_party_address_and_contact()
@@ -171,9 +211,8 @@ def correct_customer(name, expected_customer, new_customer=None, customer_detail
         order.validate_po()
         order.validate_currency()
     frappe.db.set_value("Sales Order", name, fields)
-    if customer_details:
-        labels = ", ".join(_(order.meta.get_label(field)) for field in customer_details)
-        order.add_comment("Info", _("Updated {0} through Update Items.").format(escape_html(labels)))
+    for change in history:
+        order.add_comment("Info", change)
     if not customer_changed:
         return
 
@@ -181,7 +220,6 @@ def correct_customer(name, expected_customer, new_customer=None, customer_detail
     message = _("Customer changed from {0} to {1} through Update Items.").format(
         escape_html(expected_customer), escape_html(new_customer)
     )
-    order.add_comment("Info", message)
     for card in frappe.db.get_values("Artist Card", {"sales_order": name}, "name", pluck=True, for_update=True):
         frappe.db.set_value("Artist Card", card, "customer", new_customer)
         frappe.get_doc("Artist Card", card).add_comment("Info", message)

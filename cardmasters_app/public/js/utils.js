@@ -1,6 +1,25 @@
 frappe.provide('cardmasters.utils');
 frappe.provide("erpnext.utils");
 
+cardmasters.utils.setup_update_details_history = function(frm) {
+	// Native Info entries already show the author's name to other users.
+	const timeline = frm.timeline;
+	if (timeline && !timeline.cm_update_history_installed) {
+		const getInfoItems = timeline.get_info_timeline_contents;
+		timeline.get_info_timeline_contents = function () {
+			const items = getInfoItems.call(this);
+			(this.doc_info.info_logs || []).forEach((log, i) => {
+				if (frappe.utils.is_current_user(log.owner)
+					&& /^<span class="cm-(?:customer-correction|work-order-update)">/.test(log.content)) {
+					items[i].content = __("You {0}", [log.content]);
+				}
+			});
+			return items;
+		};
+		timeline.cm_update_history_installed = true;
+	}
+};
+
 cardmasters.utils.set_workflow_state_pill = function(frm, state) {
 	const $wrapper = frm.page.wrapper;
 	$wrapper.find('.custom-state-pill').remove();
