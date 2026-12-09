@@ -3,9 +3,36 @@
 
 import frappe
 from frappe.model.document import Document
-from frappe.utils import get_datetime, now_datetime
+from frappe.utils import get_datetime, now_datetime, nowtime
 
 class ArtistCard(Document):
+	def __setup__(self):
+		# Resolve the source before applying the clock default on insert.
+		self.dont_update_if_missing.append("delivery_time")
+		if self.get("__unsaved") and not (self.get("sales_order") or self.get("material_request")):
+			# frappe.new_doc() builds an unlinked template with a clock time already set.
+			self.flags.initial_delivery_time = self.get("delivery_time")
+
+	def before_insert(self):
+		if self.sales_order:
+			schedule = frappe.db.get_value(
+				"Sales Order", self.sales_order, ["delivery_date", "custom_delivery_time"]
+			)
+			if not schedule:
+				return
+			date, time = schedule
+			if self.delivery_time in (None, "") or self.delivery_time == self.flags.initial_delivery_time:
+				self.delivery_time = time
+		else:
+			if self.delivery_time in (None, ""):
+				self.delivery_time = nowtime()
+			if not self.material_request:
+				return
+			date = frappe.db.get_value("Material Request", self.material_request, "schedule_date")
+
+		if not self.delivery_date:
+			self.delivery_date = date
+
 	def validate(self):
 		# Automatically close active timer if the workflow state is transitioning
 		if not self.is_new() and self.has_value_changed("workflow_state"):

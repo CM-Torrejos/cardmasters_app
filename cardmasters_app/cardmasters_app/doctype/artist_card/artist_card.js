@@ -2,6 +2,11 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on('Artist Card', {
+    onload: set_delivery_defaults,
+    sales_order: set_delivery_defaults,
+    material_request(frm) {
+        if (!frm.doc.sales_order) return set_delivery_defaults(frm);
+    },
     refresh: function(frm) {
         
         if (cardmasters.utils && cardmasters.utils.sales_order_print_preview) {
@@ -61,4 +66,35 @@ function calculate_and_set_total(frm) {
         .reduce((sum, r) => sum + (r.time_in_minutes || 0), 0);
     
     frm.set_value('finished_total_time', total);
+}
+async function set_delivery_defaults(frm) {
+    if (!frm.is_new()) return;
+    const doc = frm.doc;
+    const sales_order = doc.sales_order;
+    const material_request = doc.material_request;
+    const source = sales_order || material_request;
+    const request = frm.__delivery_defaults_request = (frm.__delivery_defaults_request || 0) + 1;
+    if (!source && request === 1) return;
+
+    const previous_date = doc.delivery_date;
+    const previous_time = doc.delivery_time;
+    let date = null;
+    // When the Sales Order is removed, discard the time inherited from it.
+    let time = frm.__delivery_time_from_order === doc || !previous_time ? frappe.datetime.now_time() : previous_time;
+    if (source) {
+        const {message} = sales_order
+            ? await frappe.db.get_value("Sales Order", sales_order, ["delivery_date", "custom_delivery_time"])
+            : await frappe.db.get_value("Material Request", material_request, "schedule_date");
+        if (!message) return;
+        date = (sales_order ? message.delivery_date : message.schedule_date) || null;
+        if (sales_order) time = message.custom_delivery_time || null;
+    }
+    if (frm.doc !== doc || !frm.is_new() || request !== frm.__delivery_defaults_request) return;
+    const values = {};
+    if (doc.delivery_date === previous_date) values.delivery_date = date;
+    if (doc.delivery_time === previous_time) {
+        values.delivery_time = time;
+        frm.__delivery_time_from_order = sales_order ? doc : null;
+    }
+    return frm.set_value(values);
 }
