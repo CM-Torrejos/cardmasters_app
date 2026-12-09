@@ -120,6 +120,8 @@ async function open_work_order_from_return_row(frm, row) {
 	set_work_order_value(work_order, 'qty', qty);
 	set_work_order_value(work_order, 'stock_uom', row.stock_uom);
 	set_work_order_value(work_order, 'custom_production_type', 'Backjob');
+	set_work_order_value(work_order, 'custom_delivery_date', so_item.delivery_date);
+	set_work_order_value(work_order, 'custom_delivery_time', so_item.custom_delivery_time);
 	set_work_order_value(work_order, 'custom_sales_return_reference', frm.doc.name);
 	set_work_order_value(work_order, 'custom_document', 'Sales Order');
 	set_work_order_value(work_order, 'custom_document_id', row.against_sales_order);

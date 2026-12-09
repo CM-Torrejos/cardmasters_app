@@ -345,6 +345,8 @@ async function open_work_order_from_material_request_row(frm, row) {
 	set_work_order_value(work_order, 'wip_warehouse', defaults.wip_warehouse);
 	set_work_order_value(work_order, 'description', defaults.description);
 	set_work_order_value(work_order, 'stock_uom', defaults.stock_uom);
+	set_work_order_value(work_order, 'custom_delivery_date', defaults.custom_delivery_date);
+	set_work_order_value(work_order, 'custom_delivery_time', defaults.custom_delivery_time);
 	set_work_order_value(work_order, 'expected_delivery_date', defaults.expected_delivery_date);
 	set_work_order_value(work_order, 'sales_order', defaults.sales_order);
 	set_work_order_value(work_order, 'sales_order_item', defaults.sales_order_item);

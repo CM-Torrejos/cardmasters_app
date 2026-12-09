@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model.mapper import get_mapped_doc
 import json
 
+from cardmasters_app.cardmasters_app.services.delivery_schedule import sales_item_link
 from cardmasters_app.cardmasters_app.services.particulars import prepare_particulars
 
 
@@ -383,21 +384,29 @@ def update_custom_child_fields(
     # STEP 2: Setup table name
     child_table = f"{parent_doctype} Item"
 
+    if parent_doctype == "Sales Order" and any(row.get("item_code") and not row.get("docname") for row in data):
+        # ERPNext appends new rows in request order and assigns their names during insert.
+        existing = {row.get("docname") for row in data}
+        order = frappe.get_doc(parent_doctype, parent_doctype_name)
+        added = [item for item in order.get(child_docname) if item.name not in existing]
+        inputs = [row for row in data if row.get("item_code") and not row.get("docname")]
+        for row, item in zip(inputs, added, strict=True):
+            row["docname"] = item.name
+            row.setdefault("custom_delivery_time", order.custom_delivery_time)
+
     # STEP 3: Save ONLY our custom fields directly to the database
     for row in data:
         if row.get("docname"):
             item = frappe.get_doc(child_table, row["docname"])
             if (item.parenttype, item.parent, item.parentfield) != (parent_doctype, parent_doctype_name, child_docname):
                 frappe.throw(_("Item does not belong to this order."))
-            frappe.db.set_value(
-                child_table,
-                row.get("docname"),
-                {
-                    "custom_item_specifics": row.get("custom_item_specifics"),
-                    "custom_particulars": prepare_particulars(item, row.get("custom_particulars", item.custom_particulars))
-                },
-                update_modified=False # Prevents unnecessary validation loops
-            )
+            values = {
+                "custom_item_specifics": row.get("custom_item_specifics"),
+                "custom_particulars": prepare_particulars(item, row.get("custom_particulars", item.custom_particulars)),
+            }
+            if parent_doctype == "Sales Order" and "custom_delivery_time" in row:
+                values["custom_delivery_time"] = row["custom_delivery_time"] or None
+            frappe.db.set_value(child_table, item.name, values, update_modified=False)
             
     # Keep the project link in the same transaction as the item and customer edits.
     if new_project_name and parent_doctype == "Sales Order":
@@ -490,50 +499,38 @@ def sync_deadlines(sales_order: str, preview: str | dict):
 
     current = _deadline_sync_preview(sales_order, for_update=True)
     if frappe.parse_json(preview) != current:
-        frappe.throw(_("The delivery date or linked deadlines changed. Open Sync Deadlines again."))
+        frappe.throw(_("The delivery schedule or linked documents changed. Open Sync Deadlines again."))
 
     for row in current["documents"]:
-        field = "deadline" if row["doctype"] == "Artist Card" else "custom_deadline"
-        frappe.db.set_value(row["doctype"], row["name"], field, row["new_deadline"])
+        frappe.db.set_value(row["doctype"], row["name"], row["new"])
         frappe.get_doc(row["doctype"], row["name"]).add_comment(
             "Info",
-            _("Deadline synced from Sales Order {0} to {1}.").format(
-                escape_html(sales_order), row["new_deadline"]
-            ),
+            _("Delivery schedule synced from Sales Order {0}.").format(escape_html(sales_order)),
         )
 
     return len(current["documents"])
 
 
 def _deadline_sync_preview(sales_order, for_update=False):
-    from datetime import datetime, time
-
-    from frappe.utils import get_datetime, getdate
+    from frappe.utils import get_time, getdate
 
     order = frappe.get_doc("Sales Order", sales_order, for_update=for_update)
     order.check_permission("write")
-    if order.docstatus == 2 or not order.delivery_date:
-        frappe.throw(_("Sync Deadlines requires an active Sales Order with a Delivery Date."))
+    if order.docstatus == 2:
+        frappe.throw(_("Sync Deadlines requires an active Sales Order."))
 
-    delivery_date = getdate(order.delivery_date)
+    items = {item.name: item for item in order.items}
     cards = frappe.db.get_values(
         "Artist Card", {"sales_order": order.name, "docstatus": ["<", 2]},
         ["name", "deadline"], as_dict=True, order_by="name", for_update=for_update,
     )
     work_order = frappe.qb.DocType("Work Order")
-    links = (work_order.sales_order == order.name) | (
-        (work_order.custom_document_id == order.name)
-        & ((work_order.custom_document == "Sales Order") | work_order.custom_document.isnull()
-           | (work_order.custom_document == ""))
+    links = work_order.sales_order_item.isin(list(items)) | (
+        (work_order.custom_document == "Sales Order") & work_order.custom_document_item_id.isin(list(items))
     )
-    if order.items:
-        item_names = [item.name for item in order.items]
-        links |= work_order.sales_order_item.isin(item_names) | (
-            (work_order.custom_document == "Sales Order") & work_order.custom_document_item_id.isin(item_names)
-        )
-    if cards:
-        links |= work_order.custom_artist_card.isin([card.name for card in cards])
-    request_items = frappe.get_all("Material Request Item", filters={"sales_order": order.name}, pluck="name")
+    request_items = frappe.get_all(
+        "Material Request Item", filters={"sales_order_item": ["in", list(items)]}, pluck="name"
+    ) if items else []
     if request_items:
         links |= work_order.material_request_item.isin(request_items) | (
             (work_order.custom_document == "Material Request")
@@ -541,25 +538,36 @@ def _deadline_sync_preview(sales_order, for_update=False):
         )
     query = (
         frappe.qb.from_(work_order)
-        .select(work_order.name, work_order.custom_deadline.as_("deadline"))
+        .select(work_order.name, work_order.sales_order, work_order.sales_order_item,
+                work_order.custom_document, work_order.custom_document_id, work_order.custom_document_item_id,
+                work_order.material_request_item, work_order.custom_delivery_date, work_order.custom_delivery_time)
         .where((work_order.docstatus < 2) & links)
         .orderby(work_order.name)
     )
-    work_orders = (query.for_update() if for_update else query).run(as_dict=True)
-
     documents = []
-    for doctype, rows in (("Artist Card", cards), ("Work Order", work_orders)):
-        for row in rows:
-            if row.deadline and getdate(row.deadline) == delivery_date:
-                continue
-            frappe.get_doc(doctype, row.name).check_permission("write")
-            deadline = delivery_date
-            if doctype == "Work Order":
-                deadline = datetime.combine(delivery_date, get_datetime(row.deadline).time() if row.deadline else time())
-            documents.append({
-                "doctype": doctype,
-                "name": row.name,
-                "old_deadline": str(row.deadline) if row.deadline else None,
-                "new_deadline": str(deadline),
-            })
-    return {"delivery_date": str(delivery_date), "documents": documents}
+
+    def add_change(doctype, name, old, new, item=None):
+        if old != new:
+            frappe.get_doc(doctype, name).check_permission("write")
+            documents.append(dict(doctype=doctype, name=name, old=old, new=new, item=item))
+
+    def schedule(date, time):
+        return {
+            "custom_delivery_date": str(getdate(date)) if date else None,
+            "custom_delivery_time": str(get_time(time)) if time not in (None, "") else None,
+        }
+
+    if order.delivery_date:
+        for card in cards:
+            add_change("Artist Card", card.name,
+                       {"deadline": str(getdate(card.deadline)) if card.deadline else None},
+                       {"deadline": str(getdate(order.delivery_date))})
+
+    if items:
+        for wo in (query.for_update() if for_update else query).run(as_dict=True):
+            parent, detail = sales_item_link(wo)
+            item = items.get(detail)
+            if item and (not parent or parent == order.name):
+                add_change("Work Order", wo.name, schedule(wo.custom_delivery_date, wo.custom_delivery_time),
+                           schedule(item.delivery_date, item.custom_delivery_time), item.name)
+    return {"documents": documents}

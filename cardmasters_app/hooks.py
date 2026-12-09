@@ -156,6 +156,7 @@ doc_events = {
         "after_submit": "cardmasters_app.cardmasters_app.event_handlers.petty_cash_voucher.update_pcr_onpcv"
     },
     "Work Order": {
+        "before_insert": "cardmasters_app.cardmasters_app.services.delivery_schedule.set_work_order_delivery",
         "after_insert" : [
             "cardmasters_app.cardmasters_app.event_handlers.work_order.pull_sales_order_details", # Inherit SO info
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation" # Tag copy logic
@@ -230,7 +231,10 @@ doc_events = {
         "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
     },
     "Sales Order": {
-        "before_validate": "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
+        "before_validate": [
+            "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
+            "cardmasters_app.cardmasters_app.services.delivery_schedule.default_item_delivery_times",
+        ],
         "before_submit": [
             "cardmasters_app.cardmasters_app.services.sales_order_payment_requirements.validate_payment_requirements",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
