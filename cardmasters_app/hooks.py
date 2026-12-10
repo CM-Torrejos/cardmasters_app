@@ -253,7 +253,9 @@ doc_events = {
         "after_submit": [
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
+        "on_update": "cardmasters_app.cardmasters_app.services.outstanding_balance.sync_linked_memo_amounts",
         'on_update_after_submit': [
+            "cardmasters_app.cardmasters_app.services.outstanding_balance.sync_linked_memo_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_item_rates"
         ],

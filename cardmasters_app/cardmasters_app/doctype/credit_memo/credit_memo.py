@@ -4,12 +4,17 @@
 import frappe
 from frappe.model.document import Document
 
-from cardmasters_app.cardmasters_app.services.outstanding_balance import refresh_sales_order_amounts
+from cardmasters_app.cardmasters_app.services.outstanding_balance import memo_amounts, refresh_sales_order_amounts
 
 
 class CreditMemo(Document):
 	def validate(self):
 		self.validate_unique_sales_order()
+		if self.sales_order:
+			grand_total = frappe.db.get_value("Sales Order", self.sales_order, "grand_total", for_update=True)
+			if self.sponsored_items_table:
+				self.sponsored_amount = sum(row.sponsored_amount or 0 for row in self.sponsored_items_table)
+			self.update(memo_amounts(grand_total, self))
 
 	def validate_unique_sales_order(self):
 		if not self.sales_order:

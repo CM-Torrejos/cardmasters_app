@@ -2,14 +2,40 @@ import frappe
 from frappe.utils import flt
 
 
+MEMO_AMOUNT_FIELDS = ["sponsored_amount", "commercial_amount", "amount"]
+
+
+def memo_amounts(grand_total, memo):
+    sponsored = flt(memo.sponsored_amount)
+    # Older Credit Memos stored the approved sponsorship in the hidden Amount field.
+    if not sponsored and not flt(memo.commercial_amount) and flt(memo.amount) > 0:
+        sponsored = flt(memo.amount)
+    return {
+        "sponsored_amount": sponsored,
+        "commercial_amount": flt(flt(grand_total) - sponsored, 9),
+    }
+
+
+def sync_linked_memo_amounts(order, method=None):
+    for memo in frappe.db.get_values(
+        "Credit Memo", filters={"sales_order": order.name, "docstatus": ["<", 2]},
+        fieldname=["name", *MEMO_AMOUNT_FIELDS], as_dict=True, for_update=True,
+    ):
+        amounts = memo_amounts(order.grand_total, memo)
+        changes = {field: value for field, value in amounts.items() if memo[field] != value}
+        if changes:
+            frappe.db.set_value("Credit Memo", memo.name, changes, update_modified=False)
+
+
 def set_sales_order_amounts(order, method=None):
-    commercial_amount = None
+    memo = None
     if not order.is_new():
-        commercial_amount = frappe.db.get_value(
-            "Credit Memo", {"sales_order": order.name, "docstatus": 1}, "commercial_amount"
+        memo = frappe.db.get_value(
+            "Credit Memo", {"sales_order": order.name, "docstatus": 1}, MEMO_AMOUNT_FIELDS,
+            as_dict=True,
         )
-    order.custom_commercial_amount = flt(
-        order.grand_total if commercial_amount is None else commercial_amount
+    order.custom_commercial_amount = (
+        memo_amounts(order.grand_total, memo)["commercial_amount"] if memo else flt(order.grand_total)
     )
     order.custom_outstanding_balance = calculate_outstanding(order)
 

@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import frappe
 
-from cardmasters_app.cardmasters_app.services.outstanding_balance import existing_order_outstanding
+from cardmasters_app.cardmasters_app.services.outstanding_balance import existing_order_outstanding, memo_amounts
 
 
 # (retained memo, memo to cancel). Only these two legacy pairs were approved.
@@ -42,8 +42,8 @@ def cancel_duplicate(change):
 
 def order_changes(order, memos):
     submitted = [memo for memo in memos if memo.docstatus == 1]
-    amounts = {memo.commercial_amount for memo in submitted}
-    amount = submitted[0].commercial_amount if submitted else order.grand_total
+    approved = {memo.name: memo_amounts(order.grand_total, memo) for memo in submitted}
+    amount = approved[submitted[0].name]["commercial_amount"] if submitted else order.grand_total
     memo_fields = {memo.name: {"branch": order.branch, "so_date": order.transaction_date}
                    for memo in memos}
     issue = None
@@ -68,9 +68,14 @@ def order_changes(order, memos):
                 "merged_sponsored_amount": float(sponsored), "merged_commercial_amount": amount,
                 "before": {"docstatus": 1}, "after": {"docstatus": 2},
             }
-    elif len(amounts) > 1 or None in amounts:
-        issue = {"message": "Conflicting or missing submitted commercial amounts",
-                 "memos": {memo.name: memo.commercial_amount for memo in submitted}}
+    elif len({values["sponsored_amount"] for values in approved.values()}) > 1:
+        issue = {"message": "Conflicting submitted sponsored amounts",
+                 "memos": approved}
+
+    if not issue and not cancellation:
+        for memo in memos:
+            if memo.docstatus < 2:
+                memo_fields[memo.name].update(memo_amounts(order.grand_total, memo))
 
     changes = []
     for memo in memos:
