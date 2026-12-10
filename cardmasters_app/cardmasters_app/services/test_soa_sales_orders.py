@@ -75,6 +75,17 @@ class TestSalesOrderSOA(unittest.TestCase):
         for ledger in (unapplied, applied):
             self.assertEqual(sales.paid_as_of({"SO"}, invoices, items, ledger, [], {})["SO"], Decimal("10.00"))
 
+    def test_return_posted_only_against_original_invoice(self):
+        invoice = row(name="SI", posted_total=100, is_return=0)
+        credit = row(name="RETURN", posted_total=-10, is_return=1, return_against="SI")
+        items = [row(parent="SI", sales_order="SO", base_net_amount=100),
+                 row(parent="RETURN", sales_order="SO", base_net_amount=-10)]
+        ledger = [row(against_voucher_no="SI", voucher_type="Sales Invoice", voucher_no="SI", amount=100),
+                  row(against_voucher_no="SI", voucher_type="Sales Invoice", voucher_no="RETURN", amount=-10)]
+        self.assertEqual(sales.paid_as_of({"SO"}, [invoice, credit], items, ledger, [], {})["SO"], Decimal("10.00"))
+        with self.assertRaises(frappe.ValidationError):
+            sales.paid_as_of({"SO"}, [invoice, credit], items, ledger[:1], [], {})
+
     def test_due_date_follows_first_unpaid_payment_term(self):
         terms = [row(due_date=date(2026, 1, 1), payment_amount=30), row(due_date=date(2026, 2, 1), payment_amount=70)]
         self.assertEqual(sales.item_due_date(terms, Decimal(30), []), date(2026, 2, 1))
