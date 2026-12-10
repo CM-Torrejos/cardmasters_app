@@ -24,6 +24,14 @@ frappe.query_reports["Work Order Withdrawals"] = {
                 width: 100%;
                 max-width: none;
             }
+            .withdrawals-single-order-balay {
+                background-color: var(--green-100);
+                border-radius: 3px;
+                padding: 0 3px;
+            }
+            .withdrawals-single-order-balay, .withdrawals-single-order-balay a {
+                color: var(--green-800);
+            }
         `, "work-order-withdrawals-page-width");
     },
 
@@ -57,9 +65,11 @@ frappe.query_reports["Work Order Withdrawals"] = {
 
     formatter(value, row, column, data, default_formatter) {
         if (column.fieldname === "balay" && value) {
-            return value.split("\n").map(name =>
-                "• " + frappe.utils.get_form_link("Balay", name, true, frappe.utils.escape_html(name))
-            ).join("<br>");
+            return value.split("\n").map(name => {
+                const entry = "• " + frappe.utils.get_form_link("Balay", name, true, frappe.utils.escape_html(name));
+                return data?.single_order_balays?.includes(name)
+                    ? `<span class="withdrawals-single-order-balay">${entry}</span>` : entry;
+            }).join("<br>");
         }
         if (column.fieldtype === "Link") return default_formatter(value, row, column, data);
         return frappe.utils.escape_html(value).replace(/\r?\n/g, "<br>");
