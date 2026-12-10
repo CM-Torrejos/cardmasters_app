@@ -186,35 +186,28 @@
                 return frappe.model.set_value(cdt, cdn, "custom_delivery_time", frm.doc.custom_delivery_time);
             }
         },
-        item_code(frm, cdt, cdn) {
-            let row = locals[cdt][cdn];
+		item_code(frm, cdt, cdn) {
+			return apply_particulars_template(locals[cdt][cdn], template =>
+				frappe.model.set_value(cdt, cdn, 'custom_particulars', template)
+			);
+		}
+	});
 
-            // If item_code was removed/cleared, do nothing
-            if (!row.item_code) {
-                return;
-            }
+	function has_particulars(value) {
+		return value && (/<img\b/i.test(value) || value.replace(/<[^>]*>/g, '').trim());
+	}
 
-            // Check if particulars already has content (handles plain text & rich-text HTML)
-            const has_content = value => value && (/<img\b/i.test(value) || value.replace(/<[^>]*>/g, '').trim());
+	function apply_particulars_template(row, apply) {
+		const item_code = row.item_code;
+		if (!item_code || has_particulars(row.custom_particulars)) return;
 
-            // If particulars is NOT blank, protect existing text and do not overwrite
-            if (has_content(row.custom_particulars)) {
-                return;
-            }
-
-            // If particulars IS blank, fetch the template for the item
-            frappe.db.get_value('Item', row.item_code, 'custom_particulars_template')
-                .then(r => {
-                    let template = (r.message && r.message.custom_particulars_template) 
-                        ? r.message.custom_particulars_template 
-                        : '';
-
-                    if (template && !has_content(row.custom_particulars)) {
-                        frappe.model.set_value(cdt, cdn, 'custom_particulars', template);
-                    }
-                });
-        }
-    });
+		return frappe.db.get_value('Item', item_code, 'custom_particulars_template').then(r => {
+			const template = r.message?.custom_particulars_template;
+			if (template && row.item_code === item_code && !has_particulars(row.custom_particulars)) {
+				return apply(template);
+			}
+		});
+	}
 
 	function set_branch_from_current_user_employee(frm) {
 		if (!frm.is_new() || frm.doc.branch || frm.__setting_employee_branch) {
@@ -341,6 +334,7 @@
 					};
 				});
 				
+				let pending_templates = 0;
 				const fields = [
 					{ fieldtype: "Data", fieldname: "docname", read_only: 1, hidden: 1 },
 					{
@@ -356,6 +350,24 @@
 						},
 						onchange: function () {
 							const me = this;
+							const row = this.doc;
+							const table = dialog.fields_dict.trans_items;
+							const pending = apply_particulars_template(row, template => {
+								if (!table.df.data.includes(row)) return;
+								row.custom_particulars = template;
+								table.grid.grid_rows.find(grid_row => grid_row.doc === row)
+									?.refresh_field("custom_particulars");
+							});
+							if (pending) {
+								pending_templates++;
+								dialog.disable_primary_action();
+								const finish_lookup = () => {
+									pending_templates--;
+									if (!pending_templates) dialog.enable_primary_action();
+								};
+								pending.then(finish_lookup, finish_lookup);
+							}
+							if (!row.item_code) return;
 							frm.call({
 								method: "erpnext.stock.get_item_details.get_item_details",
 								args: {
@@ -476,6 +488,7 @@
 						{ fieldname: "trans_items", fieldtype: "Table", label: "Items", cannot_add_rows: cannot_add_row, in_place_edit: false, reqd: 1, data: dialog_data, get_data: () => { return dialog_data; }, fields: fields }
 					],
 					primary_action: function () {
+						if (pending_templates) return;
 						if (has_reserved_stock) {
 							this.hide();
 							frappe.confirm(
