@@ -39,6 +39,20 @@ class TestSalesOrderAmounts(TestCase):
                     "Credit Memo", "CM-1", {"commercial_amount": expected}, update_modified=False
                 )
 
+    def test_order_saves_reject_negative_but_allow_fully_sponsored(self):
+        self.order.currency = "PHP"
+        memo = frappe._dict(sponsored_amount=1000)
+        with patch.object(frappe.db, "get_value", return_value=memo), patch.object(
+            frappe, "get_all", return_value=[]
+        ), patch.object(balances, "fmt_money", side_effect=lambda value, currency: str(value)):
+            for event in ("validate", "before_update_after_submit"):
+                self.order.grand_total = 999
+                with self.subTest(event=event), self.assertRaisesRegex(frappe.ValidationError, "negative"):
+                    balances.set_sales_order_amounts(self.order, event)
+                self.order.grand_total = 1000
+                balances.set_sales_order_amounts(self.order, event)
+                self.assertEqual(self.order.custom_commercial_amount, 0)
+
     def test_legacy_sponsorship_survives_repeated_updates(self):
         memo = frappe._dict(amount=150, commercial_amount=0, sponsored_amount=0)
         memo.update(balances.memo_amounts(1000, memo))

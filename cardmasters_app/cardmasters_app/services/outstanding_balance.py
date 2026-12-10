@@ -1,5 +1,6 @@
 import frappe
-from frappe.utils import flt
+from frappe import _
+from frappe.utils import flt, fmt_money
 
 
 MEMO_AMOUNT_FIELDS = ["sponsored_amount", "commercial_amount", "amount"]
@@ -14,6 +15,17 @@ def memo_amounts(grand_total, memo):
         "sponsored_amount": sponsored,
         "commercial_amount": flt(flt(grand_total) - sponsored, 9),
     }
+
+
+def validate_sponsorship_total(grand_total, amounts, currency):
+    if amounts["commercial_amount"] < 0:
+        frappe.throw(_(
+            "The Sales Order grand total ({0}) is below the sponsored amount ({1}). "
+            "This would make the commercial amount negative ({2}). "
+            "Review the Sales Order items and Credit Memo sponsorship before trying again."
+        ).format(*(fmt_money(value, currency=currency) for value in (
+            grand_total, amounts["sponsored_amount"], amounts["commercial_amount"]
+        ))), title=_("Negative Commercial Amount"))
 
 
 def sync_linked_memo_amounts(order, method=None):
@@ -34,9 +46,13 @@ def set_sales_order_amounts(order, method=None):
             "Credit Memo", {"sales_order": order.name, "docstatus": 1}, MEMO_AMOUNT_FIELDS,
             as_dict=True,
         )
-    order.custom_commercial_amount = (
-        memo_amounts(order.grand_total, memo)["commercial_amount"] if memo else flt(order.grand_total)
-    )
+    if memo:
+        amounts = memo_amounts(order.grand_total, memo)
+        if method in ("validate", "before_update_after_submit"):
+            validate_sponsorship_total(order.grand_total, amounts, order.currency)
+        order.custom_commercial_amount = amounts["commercial_amount"]
+    else:
+        order.custom_commercial_amount = flt(order.grand_total)
     order.custom_outstanding_balance = calculate_outstanding(order)
 
 
