@@ -1,4 +1,14 @@
 frappe.ui.form.on('Stock Entry', {
+  setup(frm) {
+    // Show the owning Balay before Desk offers to cancel dependent documents.
+    const savecancel = frm.savecancel.bind(frm);
+    frm.savecancel = (...args) => {
+      if (!frm.doc.custom_balay) return savecancel(...args);
+      const link = frappe.utils.get_form_link('Balay', frm.doc.custom_balay, true);
+      frappe.msgprint(__('This Stock Entry was created by Balay {0}. Open the Balay to make changes.', [link]));
+    };
+  },
+
   onload(frm) {
     // only for Manufacture pick-type entries from a Work Order
     if (

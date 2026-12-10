@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import frappe
 
-from cardmasters_app.cardmasters_app.services.outstanding_balance import existing_order_outstanding
+from cardmasters_app.cardmasters_app.services.outstanding_balance import existing_order_outstanding, memo_amounts
 
 
 # (retained memo, memo to cancel). Only these two legacy pairs were approved.
@@ -40,10 +40,20 @@ def cancel_duplicate(change):
         frappe.flags.so_cm_sync_duplicate = previous
 
 
+def sponsorship_issue(order, commercial_amounts):
+    negative = {name: value for name, value in commercial_amounts.items() if value < 0}
+    if negative:
+        return {"message": "Approved sponsorship exceeds the Sales Order total; review before retrying",
+                "grand_total": order.grand_total, "commercial_amounts": negative}
+
+
 def order_changes(order, memos):
     submitted = [memo for memo in memos if memo.docstatus == 1]
-    amounts = {memo.commercial_amount for memo in submitted}
-    amount = submitted[0].commercial_amount if submitted else order.grand_total
+    approved = {memo.name: memo_amounts(order.grand_total, memo) for memo in submitted}
+    issue = sponsorship_issue(order, {name: values["commercial_amount"] for name, values in approved.items()})
+    if issue:
+        return [], issue
+    amount = approved[submitted[0].name]["commercial_amount"] if submitted else order.grand_total
     memo_fields = {memo.name: {"branch": order.branch, "so_date": order.transaction_date}
                    for memo in memos}
     issue = None
@@ -60,6 +70,9 @@ def order_changes(order, memos):
         else:
             sponsored = sum(Decimal(str(m.sponsored_amount)) for m in submitted)
             amount = float(Decimal(str(order.grand_total)) - sponsored)
+            issue = sponsorship_issue(order, {keep: amount})
+            if issue:
+                return [], issue
             memo_fields[keep].update(sponsored_amount=float(sponsored), commercial_amount=amount)
             cancellation = {
                 "action": "cancel", "doctype": "Credit Memo", "name": cancel,
@@ -68,9 +81,14 @@ def order_changes(order, memos):
                 "merged_sponsored_amount": float(sponsored), "merged_commercial_amount": amount,
                 "before": {"docstatus": 1}, "after": {"docstatus": 2},
             }
-    elif len(amounts) > 1 or None in amounts:
-        issue = {"message": "Conflicting or missing submitted commercial amounts",
-                 "memos": {memo.name: memo.commercial_amount for memo in submitted}}
+    elif len({values["sponsored_amount"] for values in approved.values()}) > 1:
+        issue = {"message": "Conflicting submitted sponsored amounts",
+                 "memos": approved}
+
+    if not issue and not cancellation:
+        for memo in memos:
+            if memo.docstatus < 2:
+                memo_fields[memo.name].update(memo_amounts(order.grand_total, memo))
 
     changes = []
     for memo in memos:
@@ -91,13 +109,39 @@ def order_changes(order, memos):
     return changes, issue
 
 
-def run(apply, limit, report, merges_only=False):
+def commercial_amount_changes(order, memos):
+    changes = []
+    submitted = {}
+    for memo in memos:
+        expected = memo_amounts(order.grand_total, memo)
+        change = changed_fields("Credit Memo", memo, expected)
+        if change:
+            changes.append(change)
+        if memo.docstatus == 1:
+            submitted[memo.name] = expected["commercial_amount"]
+
+    issue = sponsorship_issue(order, submitted)
+    if issue:
+        return [], issue
+    if len(set(submitted.values())) > 1:
+        return changes, {"message": "Conflicting submitted sponsorships", "commercial_amounts": submitted}
+
+    amount = next(iter(submitted.values()), order.grand_total)
+    if order.custom_commercial_amount != amount:
+        balance = existing_order_outstanding(order.name, order.status, amount, order.advance_paid)
+        changes.append(changed_fields("Sales Order", order, {
+            "custom_commercial_amount": amount, "custom_outstanding_balance": round(balance, 9),
+        }))
+    return changes, None
+
+
+def run(apply, limit, report, merges_only=False, amounts_only=False):
     def log(**record):
         report.write(json.dumps(record, default=str) + "\n")
 
     counts = Counter()
     lock = " FOR UPDATE" if apply else ""
-    log(site=frappe.local.site, mode="apply" if apply else "preview", limit=limit, merges_only=merges_only)
+    log(site=frappe.local.site, mode="apply" if apply else "preview", limit=limit, merges_only=merges_only, amounts_only=amounts_only)
     if not merges_only:
         for memo in frappe.db.sql("""
             SELECT cm.name, cm.sales_order FROM `tabCredit Memo` cm
@@ -108,6 +152,7 @@ def run(apply, limit, report, merges_only=False):
             counts["issues"] += 1
     frappe.db.rollback()
 
+    plan_changes = commercial_amount_changes if amounts_only else order_changes
     order_filter = " AND name IN %(merge_orders)s" if merges_only else ""
     cursor = ""
     while limit is None or counts["changed_groups"] < limit:
@@ -130,7 +175,7 @@ def run(apply, limit, report, merges_only=False):
         for order in orders:
             cursor = order.name
             counts["scanned"] += 1
-            changes, issue = order_changes(order, memos[order.name])
+            changes, issue = plan_changes(order, memos[order.name])
             if issue:
                 log(issue=issue, sales_order=order.name)
                 counts["issues"] += 1
@@ -173,7 +218,9 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--merges-only", action="store_true", help="Check just the two approved Sales Orders")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--amounts-only", action="store_true")
+    modes.add_argument("--merges-only", action="store_true", help="Check just the two approved Sales Orders")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
@@ -183,7 +230,7 @@ def main():
         if args.apply:
             frappe.set_user("Administrator")
         with open(args.output, "x") as report:
-            return run(args.apply, args.limit, report, args.merges_only)
+            return run(args.apply, args.limit, report, args.merges_only, args.amounts_only)
     finally:
         frappe.db.rollback()
         frappe.destroy()

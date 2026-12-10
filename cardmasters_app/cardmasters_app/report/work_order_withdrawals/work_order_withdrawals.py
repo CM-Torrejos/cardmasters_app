@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 
 import frappe
@@ -65,9 +65,11 @@ def execute(filters=None):
                 operations[child.parent].append(child.operation)
 
         withdrawals = get_withdrawals(names, (filters or {}).get("withdrawal_user"))
-        balays = get_balays(names)
+        balays, single_order_balays = get_balays(names)
         for row in group:
-            row.balay = "\n".join(balays.get(row.work_order, ()))
+            row_balays = balays[row.work_order]
+            row.balay = "\n".join(row_balays)
+            row.single_order_balays = [name for name in row_balays if name in single_order_balays]
             row.operations = ", ".join(operations[row.work_order])
             row.has_withdrawals = _("Yes") if row.work_order in withdrawals else _("No")
             row.withdrawals = "\n".join(withdrawals.get(row.work_order, []))
@@ -79,22 +81,33 @@ def execute(filters=None):
 def get_balays(work_orders):
     by_order = defaultdict(list)
     if not frappe.has_permission("Balay", "read"):
-        return by_order
+        return by_order, set()
 
+    child_type = frappe.get_meta("Balay").get_field("work_orders").options
     links = frappe.get_all(
-        frappe.get_meta("Balay").get_field("work_orders").options,
+        child_type,
         filters={"parenttype": "Balay", "parentfield": "work_orders", "work_order": ["in", work_orders]},
         fields=["parent", "work_order"], distinct=True, order_by="parent asc, work_order asc",
     )
+    single_order_balays = set()
     if links:
         visible = set(frappe.get_list(
             "Balay", filters={"name": ["in", sorted({link.parent for link in links})]},
             pluck="name", limit_page_length=0,
         ))
+        # Count distinct work orders across the full Balay, including other report batches.
+        if visible:
+            members = frappe.get_all(
+                child_type,
+                filters={"parenttype": "Balay", "parentfield": "work_orders", "parent": ["in", sorted(visible)]},
+                fields=["parent", "work_order"], distinct=True, order_by="parent, work_order",
+            )
+            counts = Counter(member.parent for member in members if member.work_order)
+            single_order_balays = {name for name, count in counts.items() if count == 1}
         for link in links:
             if link.parent in visible:
                 by_order[link.work_order].append(link.parent)
-    return by_order
+    return by_order, single_order_balays
 
 
 def get_withdrawals(work_orders, user):

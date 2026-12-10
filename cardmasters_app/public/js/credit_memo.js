@@ -7,12 +7,11 @@ frappe.ui.form.on('Credit Memo', {
             return;
         }
 
-        set_sales_order_grand_total(frm);
-        set_credit_memo_totals(frm);
+        return refresh_sales_order_values(frm);
     },
 
     sales_order: function(frm) {
-        set_sales_order_grand_total(frm);
+        return refresh_sales_order_values(frm);
     },
 
     validate: function(frm) {
@@ -98,18 +97,40 @@ function set_credit_memo_totals(frm) {
     frm.set_value('commercial_amount', sales_order_grand_total - sponsored_total);
 }
 
-function set_sales_order_grand_total(frm) {
-    if (!frm.doc.sales_order) {
+async function refresh_sales_order_values(frm) {
+    const name = frm.doc.sales_order;
+    if (!name) {
         frm._sales_order_grand_total = 0;
         set_credit_memo_totals(frm);
         return;
     }
 
-    frappe.db.get_value('Sales Order', frm.doc.sales_order, 'grand_total')
-        .then(function(r) {
-            frm._sales_order_grand_total = flt(r.message && r.message.grand_total);
-            set_credit_memo_totals(frm);
-        });
+    const {message: order} = await frappe.call({
+        method: 'frappe.client.get',
+        args: {doctype: 'Sales Order', name},
+    });
+    if (frm.doc.docstatus !== 0 || frm.doc.sales_order !== name) return;
+
+    frm._sales_order_grand_total = order.grand_total;
+    const changed = [];
+    for (const row of frm.doc.sponsored_items_table || []) {
+        const matches = order.items.filter(item => row.sales_order_item
+            ? item.name === row.sales_order_item && item.item_code === row.item_code
+            : item.item_code === row.item_code);
+        if (matches.length !== 1) continue;
+        const [item] = matches;
+        if (flt(row.quantity) !== flt(item.qty) || flt(row.rate) !== flt(item.rate)
+                || flt(row.amount) !== flt(item.amount)) {
+            Object.assign(row, {quantity: item.qty, rate: item.rate, amount: item.amount});
+            changed.push(row.idx);
+        }
+    }
+    if (changed.length) {
+        frm.dirty();
+        frm.refresh_field('sponsored_items_table');
+        frappe.msgprint(__('Sales Order values changed for memo rows {0}. Review their sponsored quantities and rates before saving.', [changed.join(', ')]));
+    }
+    set_credit_memo_totals(frm);
 }
 
 function validate_sponsored_quantities(frm) {

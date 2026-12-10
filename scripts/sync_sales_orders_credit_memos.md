@@ -12,9 +12,9 @@ On staging, supply the backend container name and Frappe site directory name. Th
 
 Append `--10` to any command to process the first ten Sales Orders with changes to the order or its memos. An unlimited rerun picks up the remaining differences.
 
-All Sales Order statuses are included. A submitted Credit Memo supplies the commercial amount, including zero. Orders without a submitted memo use their grand total. Closed orders get zero outstanding. Other orders use the app's existing balance calculation, which subtracts invoice payments and any remaining unallocated advance and floors the balance at zero. Every linked Credit Memo takes the order's branch and transaction date, including draft and cancelled memos.
+All Sales Order statuses are included. Active memos recalculate Commercial Amount from the order’s current grand total less their sponsored amount. A submitted memo applies that deduction to the order. Orders without a submitted memo use their grand total. Closed orders get zero outstanding. Other orders use the app's existing balance calculation, which subtracts invoice payments and any remaining unallocated advance and floors the balance at zero. Every linked Credit Memo takes the order's branch and transaction date, including draft and cancelled memos.
 
-Apply writes only changed fields, preserving modification timestamps. Each batch of up to 200 Sales Orders commits together. The audit records old and proposed values before each write batch, followed by a commit marker. Re-run after interruption, then preview to check for remaining differences. Missing order links, conflicting submitted memo amounts, and null submitted commercial amounts are reported as issues with a nonzero exit status. Ambiguous order amounts are left for review while closed balances and linked memo branch and date corrections proceed.
+Apply writes only changed fields, preserving modification timestamps. Each batch of up to 200 Sales Orders commits together. The audit records old and proposed values before each write batch, followed by a commit marker. Re-run after interruption, then preview to check for remaining differences. Missing order links, and conflicting submitted sponsorship amounts are reported as issues with a nonzero exit status. Ambiguous order amounts are left for review while closed balances and linked memo branch and date corrections proceed.
 
 ## Approved duplicate Credit Memo merges
 
@@ -25,4 +25,4 @@ Use `--merges-only --preview` with any launcher to simulate the two approved ord
 | SO-035649 | CM26-00005 | CM26-00006 | 414 | 7,722 |
 | SO-044316 | CM26-00074 | CM26-00083 | 1,650 | 0 |
 
-The script calculates these amounts from each site's two submitted memos and the linked order's grand total. Apply updates the retained memo, calls Frappe's cancellation on the duplicate, and syncs the order in the same transaction. If cancellation raises an error, the current batch rolls back. Once a pair has merged, a rerun uses the surviving submitted memo's commercial amount directly.
+The script calculates these amounts from each site's two submitted memos and the linked order's grand total. Apply updates the retained memo, calls Frappe's cancellation on the duplicate, and syncs the order in the same transaction. If cancellation raises an error, the current batch rolls back. Once a pair has merged, a rerun deducts the surviving memo's sponsorship from the current order total.

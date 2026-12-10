@@ -59,7 +59,7 @@ class TestBalay(TestCase):
 			with self.assertRaises(frappe.ValidationError):
 				self.doc(quantity, [("A", 1)]).calculate_allocation()
 
-	def test_partial_manufacture_allowed_full_and_split_full_blocked(self):
+	def test_submission_requires_full_manufacture_to_block_but_cancellation_blocks_any(self):
 		doc = self.doc(10, [("A", 5)])
 		doc.company = "Company"
 		doc.wip_warehouse = "WIP"
@@ -70,7 +70,7 @@ class TestBalay(TestCase):
 			for quantities, blocked in [([1], False), ([2], True), ([1, 1], True)]:
 				db.sql.return_value = [frappe._dict(fg_completed_qty=qty) for qty in quantities]
 				for submission in (True, False):
-					if blocked:
+					if blocked or not submission:
 						with self.assertRaises(frappe.ValidationError):
 							doc.get_work_orders(for_submission=submission)
 					else:
@@ -173,7 +173,7 @@ class TestBalay(TestCase):
 				doc.name = "WD-TEST"
 				doc.work_orders[0].stock_entry = "NET"
 				doc.work_orders[0].allowance_stock_entry = allowance
-				entries = [frappe._dict(name=name, docstatus=1) for name in (allowance, "NET") if name]
+				entries = [frappe._dict(name=name, docstatus=1, work_order="A") for name in (allowance, "NET") if name]
 				transfers = {entry.name: MagicMock(flags=frappe._dict()) for entry in entries}
 				with patch.object(doc, "get_work_orders"), patch("frappe.get_all", return_value=entries), \
 					patch("frappe.get_doc", side_effect=lambda dt, name, **kw: transfers[name]):
@@ -181,3 +181,16 @@ class TestBalay(TestCase):
 				for entry in transfers.values():
 					entry.cancel.assert_called_once()
 					self.assertEqual(entry.flags.balay_cancellation, doc.name)
+
+	def test_selected_allocation_preserves_other_orders_through_repeated_updates(self):
+		doc = self.doc(750, [("A", 200), ("B", 200), ("C", 200)])
+		doc.calculate_allocation(strict=True)
+		doc.planned_balay_qty = 800
+		for net, allowance in [(200, 100), (220, 80), (300, 0)]:
+			doc.work_orders[2].net_print_qty = net
+			doc.calculate_allocation(strict=True, selected={"C"})
+			self.assertEqual([r.allocated_allowance_qty for r in doc.work_orders], [50, 50, allowance])
+			self.assertEqual([r.balay_qty for r in doc.work_orders], [250, 250, 300])
+		doc.work_orders[2].net_print_qty = 301
+		with self.assertRaises(frappe.ValidationError):
+			doc.calculate_allocation(strict=True, selected={"C"})

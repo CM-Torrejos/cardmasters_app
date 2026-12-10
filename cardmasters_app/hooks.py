@@ -156,7 +156,10 @@ doc_events = {
         "after_submit": "cardmasters_app.cardmasters_app.event_handlers.petty_cash_voucher.update_pcr_onpcv"
     },
     "Work Order": {
-        "before_insert": "cardmasters_app.cardmasters_app.services.delivery_schedule.set_work_order_delivery",
+        "before_insert": [
+            "cardmasters_app.cardmasters_app.services.delivery_schedule.set_work_order_delivery",
+            "cardmasters_app.cardmasters_app.event_handlers.work_order.copy_artist_card_details"
+        ],
         "after_insert" : [
             "cardmasters_app.cardmasters_app.event_handlers.work_order.pull_sales_order_details", # Inherit SO info
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation" # Tag copy logic
@@ -253,7 +256,9 @@ doc_events = {
         "after_submit": [
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
+        "on_update": "cardmasters_app.cardmasters_app.services.outstanding_balance.sync_linked_memo_amounts",
         'on_update_after_submit': [
+            "cardmasters_app.cardmasters_app.services.outstanding_balance.sync_linked_memo_amounts",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.update_work_order_so_status", # Sync workflow state to WO fields
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_item_rates"
         ],

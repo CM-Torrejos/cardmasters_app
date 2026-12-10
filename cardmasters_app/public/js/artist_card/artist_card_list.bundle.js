@@ -2,6 +2,29 @@ import ListSettings from "frappe/public/js/frappe/list/list_settings";
 
 const is_multiselect = (df) => df?.fieldtype === "Table MultiSelect";
 
+// ListView validates saved filters before its onload hook runs. Its default
+// validator checks parent field names, but Artists is filtered by its child link.
+const validate_filters = frappe.views.ListView.prototype.validate_filters;
+frappe.views.ListView.prototype.validate_filters = function (filters) {
+    if (this.doctype !== "Artist Card" || this.view_name !== "List") {
+        return validate_filters.call(this, filters);
+    }
+
+    const artists = this.meta.fields.find((df) => df.fieldname === "artists");
+    if (!is_multiselect(artists) || !frappe.perm.has_perm(this.doctype, artists.permlevel, "read")) {
+        return validate_filters.call(this, filters);
+    }
+
+    const artist_filters = filters.filter(([doctype, field]) => doctype === artists.options && field === "artist");
+    if (!artist_filters.length) return validate_filters.call(this, filters);
+
+    const accepted = new Set(artist_filters);
+    for (const filter of validate_filters.call(this, filters.filter((f) => !accepted.has(f)))) {
+        accepted.add(filter);
+    }
+    return filters.filter((f) => accepted.has(f));
+};
+
 function setup_multiselect_columns(listview) {
     // Give only the settings dialog a scalar representation for its field picker.
     listview.show_list_settings = function () {

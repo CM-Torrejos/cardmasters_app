@@ -9,7 +9,7 @@ case "$launcher" in
         site=ams.localhost
         docker_cmd=(docker)
         ;;
-    run_staging_so_cm_sync|run_staging_so_production_branch|run_staging_so_payment_method|run_staging_artist_card_artists|run_staging_raw_material_defaults|run_staging_so_delivery_time|run_staging_production_delivery_time|run_staging_deadline_delivery_date)
+    run_staging_commercial_amounts|run_staging_wo_artists|run_staging_so_cm_sync|run_staging_so_production_branch|run_staging_so_payment_method|run_staging_artist_card_artists|run_staging_raw_material_defaults|run_staging_so_delivery_time|run_staging_production_delivery_time|run_staging_deadline_delivery_date)
         if [[ $# -lt 2 || $1 == -* || $2 == -* || -z $1 || -z $2 ]]; then
             echo "Usage: $0 CONTAINER SITE [--NUMBER] [--preview]" >&2
             exit 2
@@ -48,7 +48,8 @@ for arg in "$@"; do
 done
 case "$job" in
     so_branch_reassignment) script=correct_sales_order_branches ;;
-    so_cm_sync) script=sync_sales_orders_credit_memos ;;
+    wo_artists) script=backfill_work_order_artists ;;
+    commercial_amounts|so_cm_sync) script=sync_sales_orders_credit_memos ;;
     so_production_branch) script=backfill_so_production_branch ;;
     so_payment_method) script=backfill_so_payment_method ;;
     artist_card_artists) script=backfill_artist_card_artists ;;
@@ -59,9 +60,10 @@ case "$job" in
     *) exit 2 ;;
 esac
 args=()
+if [[ $job == commercial_amounts ]]; then args+=(--amounts-only); fi
 if [[ $script == work_order_maintenance || $script == backfill_delivery_schedule ]]; then args+=("$job"); fi
 extension=json
-if [[ $script == backfill_delivery_schedule || $job == so_cm_sync || $job == so_production_branch || $job == so_payment_method || $job == artist_card_artists || $job == raw_material_defaults ]]; then extension=jsonl; fi
+if [[ $script == backfill_delivery_schedule || $job == so_cm_sync || $job == commercial_amounts || $job == wo_artists || $job == so_production_branch || $job == so_payment_method || $job == artist_card_artists || $job == raw_material_defaults ]]; then extension=jsonl; fi
 audit="$site/private/files/${job}-$(date -u +%Y%m%dT%H%M%S%N)-$$.$extension"
 echo "Starting $job on $environment $site (${mode[*]:-preview}). Limit: ${limit[1]:-all}. Report: $bench/sites/$audit"
 exec "${docker_cmd[@]}" exec -w "$bench/sites" "$container" "$bench/env/bin/python" -u \
