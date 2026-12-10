@@ -156,7 +156,10 @@ doc_events = {
         "after_submit": "cardmasters_app.cardmasters_app.event_handlers.petty_cash_voucher.update_pcr_onpcv"
     },
     "Work Order": {
-        "before_insert": "cardmasters_app.cardmasters_app.services.delivery_schedule.set_work_order_delivery",
+        "before_insert": [
+            "cardmasters_app.cardmasters_app.services.delivery_schedule.set_work_order_delivery",
+            "cardmasters_app.cardmasters_app.event_handlers.work_order.copy_artist_card_details"
+        ],
         "after_insert" : [
             "cardmasters_app.cardmasters_app.event_handlers.work_order.pull_sales_order_details", # Inherit SO info
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation" # Tag copy logic

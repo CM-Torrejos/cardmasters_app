@@ -174,27 +174,32 @@ def pull_sales_order_details(doc, method=None):
 	else:
 		doc.custom_remarks_production = so_remarks_production
 
-	# --- Pulls Artist Card and Artist assigned
-	artist_card = frappe.db.get_value("Artist Card", {"sales_order": doc.sales_order}, "name")
-	if artist_card:
-		doc.custom_artist_card = artist_card
-		ac = frappe.get_doc("Artist Card", artist_card)
-		doc.custom_artist_assigned = ac.get("artist")
 
-		ac_bom = ac.get("bom")
-		ac_remarks = ac.get("remarks")
-
-		if not ac_bom:
-			doc.custom_artist_bom = "No BOM from Artist"
-		else:
-			doc.custom_artist_bom = ac_bom
-
-		if not ac_remarks:
-			doc.custom_artist_remarks = "No Remarks from Artist"
-		else:
-			doc.custom_artist_remarks = ac_remarks
-		
+def copy_artist_card_details(doc, method=None):
+	source_fields = {"Sales Order": "sales_order", "Material Request": "material_request"}
+	source_type = doc.get("custom_document")
+	source_field = source_fields.get(source_type)
+	if source_field and doc.get("custom_document_id"):
+		source_name = doc.custom_document_id
+	elif doc.get("material_request"):
+		source_field, source_name = "material_request", doc.material_request
+	elif doc.get("sales_order"):
+		source_field, source_name = "sales_order", doc.sales_order
 	else:
+		return
+
+	artist_card = frappe.db.get_value(
+		"Artist Card", {source_field: source_name, "docstatus": ["<", 2]}, "name"
+	)
+	if artist_card:
+		card = frappe.get_doc("Artist Card", artist_card)
+		doc.custom_artist_card = card.name
+		doc.set("custom_artists_assigned", [
+			{"artist": row.artist} for row in card.artists if row.artist
+		])
+		doc.custom_artist_bom = card.get("bom") or "No BOM from Artist"
+		doc.custom_artist_remarks = card.get("remarks") or "No Remarks from Artist"
+	elif source_field == "sales_order":
 		frappe.publish_realtime(
 			"msgprint",
 			{
