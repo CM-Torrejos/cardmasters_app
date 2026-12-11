@@ -20,9 +20,9 @@ def get_sales_return_work_order_items(delivery_note):
     )
 
 @frappe.whitelist()
-def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None):
+def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None, confirmed_produced_qty=None):
     from cardmasters_app.cardmasters_app.services.work_order import update_work_order_details as update_details
-    return update_details(docname, qty, item_specifics, particulars, operations)
+    return update_details(docname, qty, item_specifics, particulars, operations, confirmed_produced_qty)
 
 @frappe.whitelist()
 def get_damages_and_returns_defaults(docname):
