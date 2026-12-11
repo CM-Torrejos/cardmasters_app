@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import frappe
 
 from cardmasters_app.cardmasters_app.doctype.cardmasters_settings import cardmasters_settings
-from cardmasters_app.cardmasters_app.event_handlers import artist_card, sales_order, work_order
+from cardmasters_app.cardmasters_app.event_handlers import artist_card, work_order
 from cardmasters_app.cardmasters_app.services import sales_order_workflow as workflow
 
 
@@ -17,7 +17,6 @@ class TestSalesOrderWorkflowAutomation(TestCase):
 
     def test_all_automatic_entry_points_skip_without_touching_sales_order(self):
         for module, handler in (
-            (sales_order, sales_order.check_artist_status),
             (artist_card, artist_card.update_so_workflow_state),
             (work_order, work_order.sales_order_state_transition),
             (work_order, work_order.work_order_workflow_trigger),
@@ -45,11 +44,12 @@ class TestSalesOrderWorkflowAutomation(TestCase):
         apply.assert_called_once_with(order, "Revert to Production")
 
     def test_enabled_layout_automation_still_runs(self):
-        doc = Mock(custom_artist="ARTIST")
-        with patch.object(sales_order, "sales_order_workflow_automation_disabled", return_value=False), \
-                patch("frappe.model.workflow.apply_workflow") as apply:
-            sales_order.check_artist_status(doc, "after_submit")
-        apply.assert_called_once_with(doc, "Begin Layout")
+        order = Mock(workflow_state="Pending")
+        with patch.object(artist_card, "sales_order_workflow_automation_disabled", return_value=False), \
+                patch.object(frappe, "get_doc", return_value=order), \
+                patch.object(artist_card, "apply_workflow") as apply:
+            artist_card.update_so_workflow_state(frappe._dict(sales_order="SO-TEST"), "before_insert")
+        apply.assert_called_once_with(order, "Begin Layout")
 
 
 class TestSalesOrderWorkflowProtection(TestCase):

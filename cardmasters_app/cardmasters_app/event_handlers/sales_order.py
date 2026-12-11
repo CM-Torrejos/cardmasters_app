@@ -3,10 +3,6 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from cardmasters_app.cardmasters_app.doctype.cardmasters_settings.cardmasters_settings import (
-    sales_order_workflow_automation_disabled,
-)
-
 
 def mark_credit_memo_as_sponsored(doc, _method=None):
 	if doc.get("custom_payment_method") == "Credit Memo":
@@ -160,16 +156,6 @@ def validate_alias_on_facebook_channel(doc, _method):
 		customer = frappe.db.get_value("Customer", doc.customer, "custom_alias")
 		if not customer:
 			frappe.throw(("The selected Sales Channel requires you to input the Customer's alias in the Customer Masters"))
-
-def check_artist_status(doc, _method):
-	if sales_order_workflow_automation_disabled():
-		return
-
-	from frappe.model.workflow import apply_workflow
-	# doc IS the Sales Order — no need to re-fetch it
-	if doc.custom_artist:
-		apply_workflow(doc, "Begin Layout")
-		doc.save(ignore_permissions=True)
 
 
 def update_item_class_on_update(doc, _method=None):

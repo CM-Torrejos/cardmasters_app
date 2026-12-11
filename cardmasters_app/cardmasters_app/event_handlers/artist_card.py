@@ -26,15 +26,6 @@ def calculate_time_difference(doc, _method):
 		# reset (optional—drop this line if you want to preserve old values)
 		doc.time_difference = None
 
-def assign_artist_so(doc, _method):
-	if not doc.sales_order:
-		return
-
-	# The Sales Order links to one Artist, so use the first populated row.
-	artist = next((row.artist for row in doc.get("artists", []) if row.get("artist")), None)
-	if artist:
-		frappe.db.set_value("Sales Order", doc.sales_order, "custom_artist", artist)
-
 def validate_submission(doc, _method):
 	"""
 	Prevent creating an Artist Card if its linked Sales Order or Material Request

@@ -233,7 +233,6 @@ doc_events = {
         "before_insert": [
             "cardmasters_app.cardmasters_app.event_handlers.artist_card.update_so_workflow_state",
             "cardmasters_app.cardmasters_app.event_handlers.artist_card.validate_submission", # One Artist Card per Sales Order or Material Request
-            "cardmasters_app.cardmasters_app.event_handlers.artist_card.assign_artist_so" # Map layout artist back to SO
         ],
         "after_insert": [
             "cardmasters_app.cardmasters_app.event_handlers.tag_automation.sync_tags_from_master_on_creation"
@@ -261,9 +260,6 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.sync_item_branches_with_header",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_alias_on_facebook_channel",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.validate_item_rates" # Enforce price list matching
-        ],
-        "after_submit": [
-            "cardmasters_app.cardmasters_app.event_handlers.sales_order.check_artist_status"
         ],
         "on_update": "cardmasters_app.cardmasters_app.services.outstanding_balance.sync_linked_memo_amounts",
         'on_update_after_submit': [
