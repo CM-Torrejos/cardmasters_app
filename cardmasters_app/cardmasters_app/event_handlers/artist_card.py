@@ -69,3 +69,41 @@ def update_so_workflow_state(doc, _method):
 	if (so.workflow_state and so.workflow_state == 'Pending'):
 		so = apply_workflow(so, "Begin Layout")
 		so.save()
+
+
+def sync_sales_order_artist_fields(card, method=None):
+	previous = card.get_doc_before_save()
+	order_names = {card.sales_order, previous.sales_order if previous else None}
+	for name in sorted(filter(None, order_names)):
+		order = frappe.get_doc("Sales Order", name, for_update=True)
+		if order.docstatus == 2 or not order.has_permission("write"):
+			continue
+
+		# A document-level write grant covers level zero. Higher levels can
+		# have their own role grants, including grants limited to the owner.
+		roles = frappe.get_roles()
+		writable_levels = {0}
+		writable_levels.update(
+			perm.permlevel for perm in order.get_permissions()
+			if perm.write and perm.role in roles
+			and (not perm.if_owner or order.owner == frappe.session.user)
+		)
+		fields = [order.meta.get_field(key) for key in ("custom_artists", "custom_artist_card_status")]
+		if not all(
+			df and not df.read_only and (not order.docstatus or df.allow_on_submit)
+			and (frappe.session.user == "Administrator" or df.permlevel in writable_levels)
+			for df in fields
+		):
+			continue
+
+		# Clear the former order when the card moves or loses its link.
+		artists = [row.artist for row in card.artists if row.artist] if name == card.sales_order else []
+		state = card.get("workflow_state") if name == card.sales_order else None
+		if artists != [row.artist for row in order.custom_artists]:
+			order.set("custom_artists", [{"artist": artist} for artist in artists])
+			for row in order.custom_artists:
+				row.docstatus = order.docstatus
+			order.update_child_table("custom_artists")
+		elif state == order.custom_artist_card_status:
+			continue
+		order.db_set("custom_artist_card_status", state, notify=True)

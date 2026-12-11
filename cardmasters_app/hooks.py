@@ -216,8 +216,15 @@ doc_events = {
         ]
     },
     "Artist Card": {
-        "on_update": "cardmasters_app.cardmasters_app.event_handlers.work_order.sync_artist_card_to_work_orders",
-        "on_update_after_submit": "cardmasters_app.cardmasters_app.event_handlers.work_order.sync_artist_card_to_work_orders",
+        "on_cancel": "cardmasters_app.cardmasters_app.event_handlers.artist_card.sync_sales_order_artist_fields",
+        "on_update": [
+            "cardmasters_app.cardmasters_app.event_handlers.work_order.sync_artist_card_to_work_orders",
+            "cardmasters_app.cardmasters_app.event_handlers.artist_card.sync_sales_order_artist_fields",
+        ],
+        "on_update_after_submit": [
+            "cardmasters_app.cardmasters_app.event_handlers.work_order.sync_artist_card_to_work_orders",
+            "cardmasters_app.cardmasters_app.event_handlers.artist_card.sync_sales_order_artist_fields",
+        ],
         "before_validate": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
         "before_update_after_submit": "cardmasters_app.cardmasters_app.services.sales_order_customer.sync_artist_customer",
         "before_save": [
