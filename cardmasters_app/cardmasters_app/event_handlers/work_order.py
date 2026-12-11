@@ -175,30 +175,78 @@ def pull_sales_order_details(doc, method=None):
 		doc.custom_remarks_production = so_remarks_production
 
 
-def copy_artist_card_details(doc, method=None):
-	source_fields = {"Sales Order": "sales_order", "Material Request": "material_request"}
-	source_type = doc.get("custom_document")
-	source_field = source_fields.get(source_type)
-	if source_field and doc.get("custom_document_id"):
-		source_name = doc.custom_document_id
-	elif doc.get("material_request"):
-		source_field, source_name = "material_request", doc.material_request
-	elif doc.get("sales_order"):
-		source_field, source_name = "sales_order", doc.sales_order
-	else:
-		return
+_ARTIST_CARD_SOURCES = {"Sales Order": "sales_order", "Material Request": "material_request"}
 
-	artist_card = frappe.db.get_value(
-		"Artist Card", {source_field: source_name, "docstatus": ["<", 2]}, "name"
-	)
-	if artist_card:
-		card = frappe.get_doc("Artist Card", artist_card)
-		doc.custom_artist_card = card.name
-		doc.set("custom_artists_assigned", [
-			{"artist": row.artist} for row in card.artists if row.artist
-		])
-		doc.custom_artist_bom = card.get("bom") or "No BOM from Artist"
-		doc.custom_artist_remarks = card.get("remarks") or "No Remarks from Artist"
+
+def _artist_card_source(order):
+	field = _ARTIST_CARD_SOURCES.get(order.get("custom_document"))
+	if field and order.get("custom_document_id"):
+		return field, order.custom_document_id
+	for field in ("material_request", "sales_order"):
+		if order.get(field):
+			return field, order.get(field)
+	return None, None
+
+
+def _artist_card_fields(card):
+	return {
+		"custom_artist_card": card.name if card else None,
+		"custom_artist_bom": (card.get("bom") or "No BOM from Artist") if card else None,
+		"custom_artist_remarks": (card.get("remarks") or "No Remarks from Artist") if card else None,
+	}
+
+
+def _artist_rows(card):
+	return [{"artist": row.artist} for row in card.artists if row.artist] if card else []
+
+
+def _find_artist_card(field, name):
+	if field:
+		card_name = frappe.db.get_value("Artist Card", {field: name, "docstatus": ["<", 2]}, "name")
+		if card_name:
+			return frappe.get_doc("Artist Card", card_name)
+
+
+def sync_artist_card_to_work_orders(card, method=None):
+	# Include the previous link so moving a card also refreshes its former orders.
+	filters = [["custom_artist_card", "=", card.name]]
+	for field in _ARTIST_CARD_SOURCES.values():
+		if card.get(field):
+			filters.extend([[field, "=", card.get(field)], ["custom_document_id", "=", card.get(field)]])
+
+	names = frappe.get_all("Work Order", filters={"docstatus": ["<", 2]},
+		or_filters=filters, pluck="name", order_by="name")
+	for name in names:
+		order = frappe.get_doc("Work Order", name, for_update=True)
+		if order.docstatus == 2:
+			continue
+		field, source_name = _artist_card_source(order)
+		if field and card.get(field) == source_name:
+			current = card
+		elif order.custom_artist_card == card.name:
+			current = _find_artist_card(field, source_name)
+		else:
+			continue
+
+		fields = _artist_card_fields(current)
+		rows = _artist_rows(current)
+		artists_changed = [r.artist for r in order.custom_artists_assigned] != [r["artist"] for r in rows]
+		if not artists_changed and all(order.get(key) == value for key, value in fields.items()):
+			continue
+		if artists_changed:
+			order.set("custom_artists_assigned", rows)
+			for row in order.custom_artists_assigned:
+				row.docstatus = order.docstatus
+			order.update_child_table("custom_artists_assigned")
+		order.db_set(fields, notify=True)
+
+
+def copy_artist_card_details(doc, method=None):
+	source_field, source_name = _artist_card_source(doc)
+	card = _find_artist_card(source_field, source_name)
+	if card:
+		doc.update(_artist_card_fields(card))
+		doc.set("custom_artists_assigned", _artist_rows(card))
 	elif source_field == "sales_order":
 		frappe.publish_realtime(
 			"msgprint",

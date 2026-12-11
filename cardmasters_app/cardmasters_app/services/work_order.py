@@ -261,7 +261,7 @@ def _operation_history(previous, rows):
     return changes
 
 
-def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None):
+def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None, confirmed_produced_qty=None):
     # 1. Load the document and basic variables
     doc = frappe.get_doc("Work Order", docname, for_update=True)
     doc.check_permission("write")
@@ -274,6 +274,30 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
     # Check if materials have already been transferred (greater than 0)
     current_transferred = float(doc.material_transferred_for_manufacturing or 0)
     
+    submitted_qty_change = doc.docstatus == 1 and qty != old_qty
+    if submitted_qty_change:
+        precision = doc.precision("qty")
+        produced = flt(doc.get_transferred_or_manufactured_qty("Manufacture"), precision)
+        if produced > flt(qty, precision) and flt(confirmed_produced_qty, precision) != produced:
+            return {
+                "confirmation_required": True,
+                "produced_qty": produced,
+                "message": _("{0} units have already been manufactured. Updating the Work Order to {1} "
+                             "will put production {2} units over the revised quantity. Continue?").format(
+                    produced, qty, flt(produced - qty, precision)
+                ),
+            }
+
+        # ERPNext's aggregate queries use the transaction snapshot. If a sibling
+        # edit committed while we waited for the lock, that snapshot is stale.
+        for doctype, name in (("Material Request", doc.material_request), ("Sales Order Item", doc.sales_order_item),
+                              ("Production Plan", doc.production_plan)):
+            if name:
+                snapshot = frappe.db.get_value(doctype, name, "modified")
+                current = frappe.db.get_value(doctype, name, "modified", for_update=True)
+                if snapshot != current:
+                    frappe.throw(_("{0} changed during this update. Please retry.").format(_(doctype)))
+
     # --- VALIDATION AGAINST SALES ORDER ---
     if doc.sales_order and doc.sales_order_item:
         so_qty = frappe.db.get_value("Sales Order Item", doc.sales_order_item, "qty")
@@ -354,6 +378,22 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
             "custom_item_specifics": doc.custom_item_specifics,
             "custom_particulars": doc.custom_particulars
         })
+
+    if submitted_qty_change:
+        doc.reload()
+        status = doc.get_status()
+        if status != doc.status and doc.status not in ("Closed", "Stopped"):
+            doc.db_set("status", status)
+        doc.update_completed_qty_in_material_request()
+        if doc.production_plan and frappe.db.exists(
+            "Production Plan Item Reference", {"parent": doc.production_plan}
+        ):
+            doc.update_work_order_qty_in_combined_so()
+        elif doc.sales_order and doc.sales_order_item:
+            doc.update_work_order_qty_in_so()
+        doc.update_ordered_qty()
+        doc.update_reserved_qty_for_production()
+        doc.update_planned_qty()
 
     if old_specifics != (doc.custom_item_specifics or ""):
         changes.append(_field_change(_("Item Specifics"), doc.custom_item_specifics))

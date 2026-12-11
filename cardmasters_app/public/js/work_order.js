@@ -300,25 +300,35 @@ frappe.ui.form.on('Work Order', {
                     ],
                     primary_action_label: __('Update'),
                     primary_action(values) {
-                        frappe.call({
+                        return update(values);
+                    }
+                });
+                async function update(values, confirmedProducedQty = null) {
+                    d.disable_primary_action();
+                    try {
+                        const r = await frappe.call({
                             method: "cardmasters_app.cardmasters_app.api.work_order.update_work_order_details",
                             args: {
                                 docname: frm.doc.name,
                                 qty: values.qty,
                                 item_specifics: values.custom_item_specifics,
                                 particulars: values.custom_particulars,
-                                operations: values.operations
+                                operations: values.operations,
+                                confirmed_produced_qty: confirmedProducedQty
                             },
-                            callback: function(r) {
-                                if (r.message === "Success") {
-                                    frappe.show_alert({message: __('Details Updated'), indicator: 'green'});
-                                    frm.reload_doc();
-                                    d.hide();
-                                }
-                            }
+                            freeze: true
                         });
+                        if (r.message?.confirmation_required) {
+                            frappe.confirm(r.message.message, () => update(values, r.message.produced_qty));
+                        } else if (r.message === "Success") {
+                            d.hide();
+                            await frm.reload_doc();
+                            frappe.show_alert({message: __('Details Updated'), indicator: 'green'});
+                        }
+                    } finally {
+                        d.enable_primary_action();
                     }
-                });
+                }
                 d.show();
             }, __('Options'));
 

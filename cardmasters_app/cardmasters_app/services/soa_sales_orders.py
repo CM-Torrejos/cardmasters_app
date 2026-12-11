@@ -60,9 +60,12 @@ def paid_as_of(order_names, invoices, invoice_items, ledger, direct, advances):
         shares[item.parent][item.get("sales_order") or None] += weight
     invoice_outstanding = defaultdict(Decimal)
     ledger_invoices = set()
+    applied_returns = set()
     source_credits = defaultdict(lambda: defaultdict(Decimal))
     for row in ledger:
         ledger_invoices.add(row.against_voucher_no)
+        if row.voucher_type == "Sales Invoice" and row.amount < 0:
+            applied_returns.add((row.voucher_no, row.against_voucher_no))
         invoice_outstanding[row.against_voucher_no] += Decimal(str(row.amount or 0))
         source_credits[row.against_voucher_no][(row.voucher_type, row.voucher_no)] -= Decimal(str(row.amount or 0))
     direct_by_order = defaultdict(lambda: defaultdict(Decimal))
@@ -71,7 +74,8 @@ def paid_as_of(order_names, invoices, invoice_items, ledger, direct, advances):
     payments = {name: sum(direct_by_order[name].values()) for name in order_names}
     overlap_by_order = defaultdict(lambda: defaultdict(Decimal))
     for invoice in invoices:
-        if invoice.get("posted_total") and invoice.name not in ledger_invoices:
+        credited_original = invoice.is_return and (invoice.name, invoice.get("return_against")) in applied_returns
+        if invoice.get("posted_total") and invoice.name not in ledger_invoices and not credited_original:
             frappe.throw(_("Invoice {0} has no dated payment ledger entries. Repair its ledger before generating this statement.").format(invoice.name))
         denominator = totals[invoice.name]
         if not denominator:
@@ -114,7 +118,7 @@ def linked_data(order_names, company, customer, cutoff):
     if invoice_names:
         invoices = frappe.get_all("Sales Invoice", filters={
             "name": ["in", invoice_names], "company": company, "customer": customer, "docstatus": 1,
-        }, fields=["name", "posting_date", "due_date", "is_return", "base_grand_total", "base_rounded_total",
+        }, fields=["name", "posting_date", "due_date", "is_return", "return_against", "base_grand_total", "base_rounded_total",
                    "disable_rounded_total", "custom_bir_series", "custom_dr_billing_reference"])
         for invoice in invoices:
             frappe.get_doc("Sales Invoice", invoice.name).check_permission("read")
@@ -124,9 +128,12 @@ def linked_data(order_names, company, customer, cutoff):
         if invoice_names:
             invoice_items = frappe.get_all("Sales Invoice Item", filters={"parent": ["in", invoice_names], "docstatus": 1},
                 fields=["parent", "sales_order", "so_detail", "base_net_amount", "base_amount"])
+            # A credit note can post only against its original, even when the original
+            # has no item linked to the Sales Orders selected by this statement.
+            ledger_targets = set(invoice_names) | {inv.return_against for inv in invoices if inv.is_return and inv.return_against}
             ledger = frappe.get_all("Payment Ledger Entry", filters={
                 "company": company, "party_type": "Customer", "party": customer, "delinked": 0,
-                "against_voucher_type": "Sales Invoice", "against_voucher_no": ["in", invoice_names],
+                "against_voucher_type": "Sales Invoice", "against_voucher_no": ["in", list(ledger_targets)],
                 "posting_date": ["<=", cutoff],
             }, fields=["against_voucher_no", "voucher_type", "voucher_no", "amount"])
             for row in frappe.get_all("Sales Invoice Advance", filters={"parent": ["in", invoice_names], "docstatus": 1},
