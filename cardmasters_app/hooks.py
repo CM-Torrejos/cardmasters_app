@@ -49,6 +49,7 @@ doctype_js = {
     "Customer": "public/js/customer.js",
     "Sales Order": [
         "public/js/procurement_dashboard.js",
+        "public/js/sales_order/installation.js",
         "public/js/sales_order_refactored.js", # SO client validations, edits, and discrepancy warning logic
         "public/js/sales_order/delivery_backlog.js"
     ],
@@ -58,6 +59,7 @@ doctype_js = {
     ],
     "Work Order": [
         "public/js/procurement_dashboard.js",
+        "public/js/work_order/installation.js",
         "public/js/work_order.js", # Controlled qty edit form
         "public/js/work_order/operation_progress.js", # Submitted operation Progress dropdown
         "public/js/work_order/skip_material_transfer.js" # Quick action to skip transfers
@@ -170,6 +172,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.sales_order_state_transition" # Transition SO state to "Begin Production" 
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.services.installation.validate_work_order",
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.start_production_from_operation_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.revert_production_to_not_started",
@@ -182,6 +185,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.work_order_workflow_trigger" # Revert workflow status if cancelled
         ],
         "validate": [
+            "cardmasters_app.cardmasters_app.services.installation.validate_work_order",
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.validate_so_workflow_state", # Block if parent SO is 'Pending'
             "cardmasters_app.cardmasters_app.services.batch_handler.autofill_work_order_batch_source_fields" # Fill draft batch source fields
@@ -200,10 +204,12 @@ doc_events = {
             "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer"
         ],
         "on_submit": [
+            "cardmasters_app.cardmasters_app.services.installation.sync_manufacture_entry",
             "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_received_date_on_population" # Timestamp batch receive date
         ],
         "on_cancel": [
+            "cardmasters_app.cardmasters_app.services.installation.sync_manufacture_entry",
             "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer",
             "cardmasters_app.cardmasters_app.api.return_processing.handle_return_processing_stock_entry_cancel" # Reopen returned item processing status when linked entry is cancelled
         ],
@@ -243,6 +249,7 @@ doc_events = {
     },
     "Sales Order": {
         "before_validate": [
+            "cardmasters_app.cardmasters_app.services.installation.validate_sales_order",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
             "cardmasters_app.cardmasters_app.services.delivery_schedule.default_item_delivery_times",
         ],
@@ -607,6 +614,7 @@ process_soa_html = {
 jinja = {"methods": ["cardmasters_app.cardmasters_app.services.soa_templates.render_soa_template"]}
 # Idempotent setup also installs starter templates on fresh sites and preserves Desk edits.
 after_migrate = [
+    "cardmasters_app.cardmasters_app.services.installation.backfill_manufacture_entries",
     "cardmasters_app.cardmasters_app.services.sales_order_customer.ensure_history_field",
     "cardmasters_app.cardmasters_app.patches.add_soa_templates.execute",
     "cardmasters_app.cardmasters_app.patches.add_sales_order_soa_template.execute",

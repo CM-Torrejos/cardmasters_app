@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\":\"wNqzQqjcDe\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Access</b></span>\",\"col\":12}},{\"id\":\"3SVwAv3Prh\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation\",\"col\":3}},{\"id\":\"7AOldSst3C\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Woodworks\",\"col\":3}},{\"id\":\"SOEyUpKDXJ\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Woodworks Painting\",\"col\":3}},{\"id\":\"5jDquDKAMd\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Signage Assembly\",\"col\":3}},{\"id\":\"7TvOUbclU7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resin\",\"col\":3}},{\"id\":\"KHwes7F4XX\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"For Installation\",\"col\":3}},{\"id\":\"4IXB1k1mxs\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"kqarl-Hsu1\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"m-StJ6H_Vb\",\"type\":\"card\",\"data\":{\"card_name\":\"Production Data\",\"col\":4}},{\"id\":\"WUYUZoWGug\",\"type\":\"card\",\"data\":{\"card_name\":\"Items and Stock\",\"col\":4}}]",
+ "content": "[{\"id\":\"wNqzQqjcDe\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Access</b></span>\",\"col\":12}},{\"id\":\"3SVwAv3Prh\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Installation\",\"col\":3}},{\"id\":\"7AOldSst3C\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Woodworks\",\"col\":3}},{\"id\":\"SOEyUpKDXJ\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Woodworks Painting\",\"col\":3}},{\"id\":\"5jDquDKAMd\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Signage Assembly\",\"col\":3}},{\"id\":\"7TvOUbclU7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resin\",\"col\":3}},{\"id\":\"cm-inst-0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Upcoming Installations\",\"col\":3}},{\"id\":\"cm-inst-1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Ready for Installation\",\"col\":3}},{\"id\":\"cm-inst-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Ongoing Installations\",\"col\":3}},{\"id\":\"cm-inst-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Completed Installations\",\"col\":3}},{\"id\":\"4IXB1k1mxs\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"kqarl-Hsu1\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"m-StJ6H_Vb\",\"type\":\"card\",\"data\":{\"card_name\":\"Production Data\",\"col\":4}},{\"id\":\"WUYUZoWGug\",\"type\":\"card\",\"data\":{\"card_name\":\"Items and Stock\",\"col\":4}}]",
  "creation": "2026-10-21 15:03:58.912778",
  "custom_blocks": [],
  "docstatus": 0,
@@ -192,7 +192,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-26 09:00:30.870090",
+ "modified": "2026-12-12 09:50:00.000000",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Woodshop",
@@ -238,9 +238,33 @@
   {
    "color": "Grey",
    "doc_view": "List",
-   "label": "For Installation",
+   "label": "Upcoming Installations",
    "link_to": "Work Order",
-   "stats_filter": "[[\"Work Order\",\"custom_installation\",\"=\",\"For Installation\",false]]",
+   "stats_filter": "[[\"Work Order\",\"docstatus\",\"=\",1,false],[\"Work Order\",\"custom_installation\",\"=\",\"For Installation\",false],[\"Work Order\",\"custom_has_manufacture_entry\",\"=\",0,false]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Ready for Installation",
+   "link_to": "Work Order",
+   "stats_filter": "[[\"Work Order\",\"docstatus\",\"=\",1,false],[\"Work Order\",\"custom_installation\",\"=\",\"For Installation\",false],[\"Work Order\",\"custom_has_manufacture_entry\",\"=\",1,false]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Ongoing Installations",
+   "link_to": "Work Order",
+   "stats_filter": "[[\"Work Order\",\"docstatus\",\"=\",1,false],[\"Work Order\",\"custom_installation\",\"=\",\"Ongoing Installation\",false]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Completed Installations",
+   "link_to": "Work Order",
+   "stats_filter": "[[\"Work Order\",\"docstatus\",\"=\",1,false],[\"Work Order\",\"custom_installation\",\"=\",\"Installed\",false]]",
    "type": "DocType"
   },
   {
