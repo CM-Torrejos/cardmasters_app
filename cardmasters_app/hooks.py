@@ -9,6 +9,7 @@ app_license = "mit"
 boot_session = "cardmasters_app.boot.boot_session"
 
 after_install = [
+    "cardmasters_app.cardmasters_app.patches.index_work_order_sales_item.execute",
     "cardmasters_app.cardmasters_app.services.sales_order_customer.ensure_history_field",
     "cardmasters_app.cardmasters_app.patches.add_workspace_card_filters.execute",
     "cardmasters_app.cardmasters_app.patches.add_soa_templates.execute",
@@ -49,6 +50,9 @@ doctype_js = {
     "Customer": "public/js/customer.js",
     "Sales Order": [
         "public/js/procurement_dashboard.js",
+        "public/js/production_review.js",
+        "public/js/sales_order/installation.js",
+        "public/js/sales_order/updates.js",
         "public/js/sales_order_refactored.js", # SO client validations, edits, and discrepancy warning logic
         "public/js/sales_order/delivery_backlog.js"
     ],
@@ -58,6 +62,8 @@ doctype_js = {
     ],
     "Work Order": [
         "public/js/procurement_dashboard.js",
+        "public/js/production_review.js",
+        "public/js/work_order/installation.js",
         "public/js/work_order.js", # Controlled qty edit form
         "public/js/work_order/operation_progress.js", # Submitted operation Progress dropdown
         "public/js/work_order/skip_material_transfer.js" # Quick action to skip transfers
@@ -170,6 +176,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.sales_order_state_transition" # Transition SO state to "Begin Production" 
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.services.installation.validate_work_order",
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.start_production_from_operation_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.revert_production_to_not_started",
@@ -182,6 +189,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.work_order.work_order_workflow_trigger" # Revert workflow status if cancelled
         ],
         "validate": [
+            "cardmasters_app.cardmasters_app.services.installation.validate_work_order",
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.apply_received_progress",
             "cardmasters_app.cardmasters_app.event_handlers.work_order.validate_so_workflow_state", # Block if parent SO is 'Pending'
             "cardmasters_app.cardmasters_app.services.batch_handler.autofill_work_order_batch_source_fields" # Fill draft batch source fields
@@ -200,10 +208,12 @@ doc_events = {
             "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer"
         ],
         "on_submit": [
+            "cardmasters_app.cardmasters_app.services.installation.sync_manufacture_entry",
             "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
             "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_received_date_on_population" # Timestamp batch receive date
         ],
         "on_cancel": [
+            "cardmasters_app.cardmasters_app.services.installation.sync_manufacture_entry",
             "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer",
             "cardmasters_app.cardmasters_app.api.return_processing.handle_return_processing_stock_entry_cancel" # Reopen returned item processing status when linked entry is cancelled
         ],
@@ -243,6 +253,7 @@ doc_events = {
     },
     "Sales Order": {
         "before_validate": [
+            "cardmasters_app.cardmasters_app.services.installation.validate_sales_order",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
             "cardmasters_app.cardmasters_app.services.delivery_schedule.default_item_delivery_times",
         ],
@@ -274,13 +285,15 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_usage" # Grant allocation ledger logic
         ],
         "on_cancel": [
+            "cardmasters_app.cardmasters_app.services.sales_order_updates.cancel_pending",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_usage"
         ],
         "before_save": [
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
-            "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_item_specifics_particulars_spaces"
+            "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_particulars_spaces"
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.services.sales_order_updates.guard_form_edit",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
             "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",
@@ -350,6 +363,8 @@ doc_events = {
 }
 
 override_whitelisted_methods = {
+    "erpnext.controllers.accounts_controller.update_child_qty_rate": "cardmasters_app.cardmasters_app.services.production_balance.update_child_qty_rate",
+    "erpnext.selling.doctype.sales_order.sales_order.get_work_order_items": "cardmasters_app.cardmasters_app.services.production_balance.get_work_order_items",
     "erpnext.stock.doctype.material_request.material_request.make_stock_entry": "cardmasters_app.cardmasters_app.api.stock_entry_sources.make_request_stock_entry",
     "frappe.model.workflow.apply_workflow": "cardmasters_app.cardmasters_app.services.sales_order_workflow.apply_manual_workflow",
     "erpnext.accounts.doctype.process_statement_of_accounts.process_statement_of_accounts.download_statements": "cardmasters_app.cardmasters_app.services.soa_templates.download_statements",
@@ -607,6 +622,7 @@ process_soa_html = {
 jinja = {"methods": ["cardmasters_app.cardmasters_app.services.soa_templates.render_soa_template"]}
 # Idempotent setup also installs starter templates on fresh sites and preserves Desk edits.
 after_migrate = [
+    "cardmasters_app.cardmasters_app.services.installation.backfill_manufacture_entries",
     "cardmasters_app.cardmasters_app.services.sales_order_customer.ensure_history_field",
     "cardmasters_app.cardmasters_app.patches.add_soa_templates.execute",
     "cardmasters_app.cardmasters_app.patches.add_sales_order_soa_template.execute",

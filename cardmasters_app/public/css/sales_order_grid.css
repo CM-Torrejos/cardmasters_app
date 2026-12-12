@@ -70,14 +70,54 @@
     resize: none;
 }
 
-.form-grid .editable-row :is([data-fieldname="custom_item_specifics"], [data-fieldname="custom_particulars"], [data-fieldname="particulars"]) textarea {
+.form-grid .editable-row :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"]) textarea {
     field-sizing: content;
     width: 100%;
 }
 
 /* Stretch single-line controls through the full height of their grid cell. */
-.form-grid .editable-row:has(> :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"], [data-fieldname="custom_item_specifics"]))
+.form-grid .editable-row:has(> :is([data-fieldname="custom_particulars"], [data-fieldname="particulars"]))
     > .grid-static-col:has(input.form-control, select.form-control)
     :is(.field-area, .frappe-control, .link-field, .awesomplete, .form-control) {
     height: 100% !important;
+}
+
+/* Submitted order review, including the request history dialog. */
+.grid-static-col.cm-update-added { background-color: var(--green-100); }
+.grid-static-col.cm-update-changed { background-color: var(--yellow-100); }
+
+[data-theme="dark"] :is(.cm-update-diff .table-warning, .cm-update-changed,
+    .cm-update-banner, .cm-production-review.alert-warning) {
+    --cm-accent: var(--alert-text-warning);
+}
+[data-theme="dark"] :is(.cm-update-diff .table-success, .cm-update-added) {
+    --cm-accent: var(--alert-text-success);
+}
+[data-theme="dark"] :is(.cm-update-diff .table-danger, .cm-update-validation.alert-danger,
+    .cm-production-review.alert-danger) {
+    --cm-accent: var(--alert-text-danger);
+}
+[data-theme="dark"] .cm-production-review.alert-secondary {
+    --cm-accent: var(--text-muted);
+}
+
+[data-theme="dark"] :is(.cm-update-banner, .cm-production-review, .cm-update-validation.alert,
+    .cm-update-diff tbody td, .grid-static-col.cm-update-added, .grid-static-col.cm-update-changed) {
+    color: var(--text-color);
+    background-color: color-mix(in srgb, var(--cm-accent) 11%, var(--fg-color));
+    border-color: var(--border-color);
+}
+[data-theme="dark"] :is(.cm-update-banner, .cm-production-review, .cm-update-validation.alert,
+    .cm-update-diff tbody td:first-child) {
+    border-inline-start: 3px solid var(--cm-accent);
+}
+[data-theme="dark"] :is(.cm-update-diff tbody td:nth-child(2), .cm-update-banner strong,
+    .cm-production-review strong, .cm-production-review summary) {
+    color: var(--cm-accent);
+    font-weight: 600;
+}
+[data-theme="dark"] .cm-update-diff thead th {
+    background-color: var(--control-bg);
+    border-color: var(--border-color);
+    color: var(--text-color);
 }

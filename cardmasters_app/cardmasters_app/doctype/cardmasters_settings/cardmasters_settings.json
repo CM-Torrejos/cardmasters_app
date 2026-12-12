@@ -13,10 +13,17 @@
   "project_automation_disabled",
   "item_price_threshold",
   "project_items_table",
+  "sales_order_update_section",
+  "enable_sales_order_update_requests",
+  "sales_order_request_roles",
+  "sales_order_approval_roles",
   "item_details_validation_section",
   "item_details_validation_disabled",
   "sales_order_price_list_rate_and_rate_validation_section",
   "bypass_rate_validation_role",
+  "installation_settings",
+  "enable_installation_smart_prompt",
+  "installation_candidate_items",
   "production_configurations",
   "subcontracting_section",
   "subcontracted_service_items",
@@ -393,13 +400,56 @@
    "fieldtype": "Link",
    "label": "Close",
    "options": "Damage Reason"
+  },
+  {
+   "fieldname": "installation_settings",
+   "fieldtype": "Section Break",
+   "label": "Installation"
+  },
+  {
+   "fieldname": "enable_installation_smart_prompt",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Enable Installation Smart Prompt",
+   "description": "Ask Sales to confirm installation for unanswered candidate items. Other items default to No Installation."
+  },
+  {
+   "fieldname": "installation_candidate_items",
+   "fieldtype": "Table MultiSelect",
+   "label": "Installation Candidate Items",
+   "options": "Project Items"
+  },
+  {
+   "fieldname": "sales_order_update_section",
+   "label": "Sales Order Update Requests",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "enable_sales_order_update_requests",
+   "label": "Enable Sales Order Update Requests",
+   "fieldtype": "Check",
+   "default": "0",
+   "description": "When disabled, the approver roles still control direct updates. Pending requests can be withdrawn or rejected."
+  },
+  {
+   "fieldname": "sales_order_request_roles",
+   "label": "Roles Allowed to Request Updates",
+   "fieldtype": "Table MultiSelect",
+   "options": "Sales Order Update Role"
+  },
+  {
+   "fieldname": "sales_order_approval_roles",
+   "label": "Roles Allowed to Approve and Directly Update",
+   "fieldtype": "Table MultiSelect",
+   "options": "Sales Order Update Role",
+   "description": "Approvers must also have permission to edit the Sales Order. Approval takes precedence if both roles apply."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-04 00:00:00.000000",
+ "modified": "2026-12-12 11:25:00",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Cardmasters Settings",

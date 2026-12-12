@@ -34,6 +34,9 @@ class ArtistCard(Document):
 			self.delivery_date = date
 
 	def validate(self):
+		# List sorting runs on the parent table before pagination.
+		self.first_artist = self.artists[0].artist if self.artists else None
+
 		# Automatically close active timer if the workflow state is transitioning
 		if not self.is_new() and self.has_value_changed("workflow_state"):
 			self.close_running_timer()

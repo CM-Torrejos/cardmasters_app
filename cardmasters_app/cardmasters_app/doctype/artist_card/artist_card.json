@@ -13,6 +13,7 @@
   "workflow_state",
   "company",
   "artists",
+  "first_artist",
   "column_break_eojj",
   "expected_total_time",
   "difficulty",
@@ -190,6 +191,17 @@
    "reqd": 1
   },
   {
+   "fieldname": "first_artist",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "ignore_user_permissions": 1,
+   "label": "First Artist",
+   "no_copy": 1,
+   "options": "Artist",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "delivery_date",
    "fieldtype": "Date",
    "label": "Delivery Date",
@@ -213,7 +225,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-10 11:21:03.312835",
+ "modified": "2026-12-12 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Artist Card",

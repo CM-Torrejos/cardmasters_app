@@ -37,7 +37,6 @@ def get_damages_and_returns_defaults(docname):
             doc.sales_order,
             doc.sales_order_item,
             doc.production_item,
-            doc.get("custom_item_specifics"),
         )
 
     if doc.production_item and finished_batch:
@@ -261,7 +260,7 @@ def _operation_history(previous, rows):
     return changes
 
 
-def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None, confirmed_produced_qty=None):
+def update_work_order_details(docname, qty, particulars=None, operations=None, confirmed_produced_qty=None):
     # 1. Load the document and basic variables
     doc = frappe.get_doc("Work Order", docname, for_update=True)
     doc.check_permission("write")
@@ -298,16 +297,9 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
                 if snapshot != current:
                     frappe.throw(_("{0} changed during this update. Please retry.").format(_(doctype)))
 
-    # --- VALIDATION AGAINST SALES ORDER ---
-    if doc.sales_order and doc.sales_order_item:
-        so_qty = frappe.db.get_value("Sales Order Item", doc.sales_order_item, "qty")
-        other_wo_qty = frappe.db.get_value("Work Order", 
-            {"sales_order_item": doc.sales_order_item, "name": ["!=", docname], "docstatus": ["!=", 2]}, 
-            "sum(qty)") or 0
-        
-        if (other_wo_qty + qty) > so_qty:
-            frappe.throw(_("Total Work Order quantity ({0}) would exceed Sales Order quantity ({1})")
-                         .format(other_wo_qty + qty, so_qty))
+    if qty != old_qty:
+        from cardmasters_app.cardmasters_app.services.production_balance import validate_allocation
+        validate_allocation(doc, qty)
 
     changes = []
 
@@ -354,16 +346,14 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
         filters={"work_order": docname, "docstatus": 1, "stock_entry_type": "Material Transfer for Manufacture"}, 
         order_by="creation asc")
     
-    if stock_entries:
+    if qty != old_qty and stock_entries:
         for i, entry in enumerate(stock_entries):
             new_fg_qty = qty if i == 0 else 0
             frappe.db.set_value("Stock Entry", entry.name, "fg_completed_qty", new_fg_qty)
             
 
     # --- UPDATE CUSTOM FIELDS AND OPERATIONS ---
-    old_specifics = doc.custom_item_specifics or ""
     old_particulars = doc.custom_particulars or ""
-    doc.custom_item_specifics = item_specifics or ""
     doc.custom_particulars = particulars or ""
 
     if operations is not None:
@@ -375,7 +365,6 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
     else:
         doc.custom_particulars = prepare_particulars(doc, doc.custom_particulars)
         frappe.db.set_value("Work Order", docname, {
-            "custom_item_specifics": doc.custom_item_specifics,
             "custom_particulars": doc.custom_particulars
         })
 
@@ -395,8 +384,6 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
         doc.update_reserved_qty_for_production()
         doc.update_planned_qty()
 
-    if old_specifics != (doc.custom_item_specifics or ""):
-        changes.append(_field_change(_("Item Specifics"), doc.custom_item_specifics))
     if old_particulars != (doc.custom_particulars or ""):
         before, after = (BeautifulSoup(value or "", "html.parser") for value in (old_particulars, doc.custom_particulars))
         text = after.get_text(" ", strip=True)
@@ -408,7 +395,7 @@ def update_work_order_details(docname, qty, item_specifics=None, particulars=Non
     for change in changes:
         doc.add_comment("Info", text=f'<span class="cm-work-order-update">{change}</span>')
 
-    if changes or item_specifics is not None or particulars is not None:
+    if changes or particulars is not None:
         frappe.clear_cache(doctype="Work Order")
         frappe.clear_document_cache("Work Order", docname)
     

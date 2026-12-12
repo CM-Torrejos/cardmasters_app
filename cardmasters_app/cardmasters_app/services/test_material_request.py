@@ -21,14 +21,14 @@ class TestUpdateMaterialRequestDetails(TestCase):
             "item_code": "ITEM-1", "qty": 10, "stock_qty": 20, "rate": 5,
             "uom": "Box", "stock_uom": "Nos", "conversion_factor": 2,
             "schedule_date": "2026-09-10", "ordered_qty": 6, "received_qty": 4,
-            "custom_item_specifics": "Old", "custom_particulars": "Details",
+            "custom_particulars": "Details",
         })
         self.doc = MagicMock(doctype="Material Request", docstatus=1, status="Pending",
                              modified="2026-09-05 10:00:00", material_request_type="Purchase")
         self.doc.name = "MR-1"
         self.doc.items = [self.row]
         self.doc.remove.side_effect = self.doc.items.remove
-        self.data = [{"docname": "MRI-1", "custom_item_specifics": "  New  "}]
+        self.data = [{"docname": "MRI-1", "custom_particulars": "  New  "}]
         self.get_doc = self.enterContext(patch(f"{MODULE}.frappe.get_doc", return_value=self.doc))
         self.enterContext(patch(f"{MODULE}.get_workflow_name", return_value=None))
         self.work_orders = self.enterContext(patch(f"{MODULE}.frappe.get_all", return_value=[]))
@@ -39,7 +39,7 @@ class TestUpdateMaterialRequestDetails(TestCase):
 
     def test_updates_custom_fields_with_document_validation(self):
         self.assertEqual(self.update(), {"updated": True})
-        self.assertEqual(self.row.custom_item_specifics, "New")
+        self.assertEqual(self.row.custom_particulars, "New")
         self.doc.check_permission.assert_called_once_with("write")
         self.doc.run_method.assert_called_once_with("validate")
         self.doc.save.assert_called_once()
@@ -204,9 +204,9 @@ class TestUpdateMaterialRequestDetails(TestCase):
 
     def test_warning_escapes_user_content_and_deduplicates_work_orders(self):
         self.work_orders.return_value = ["WO-1"]
-        self.row.custom_item_specifics = "<script>alert(1)</script>"
-        warning = _work_order_warning(self.doc, [(self.row, {"custom_item_specifics": "Old"},
-                                                  ["custom_item_specifics"])])
+        self.row.custom_particulars = "<script>alert(1)</script>"
+        warning = _work_order_warning(self.doc, [(self.row, {"custom_particulars": "Old"},
+                                                  ["custom_particulars"])])
         self.assertNotIn("<script>", warning)
         self.assertIn("&lt;script&gt;", warning)
         self.assertEqual(warning.count("WO-1"), 1)

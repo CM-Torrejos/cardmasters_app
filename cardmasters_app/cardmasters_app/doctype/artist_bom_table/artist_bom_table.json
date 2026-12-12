@@ -7,7 +7,6 @@
  "engine": "InnoDB",
  "field_order": [
   "item",
-  "item_specifics",
   "particulars",
   "qty",
   "uom",
@@ -20,12 +19,6 @@
    "in_list_view": 1,
    "label": "Item",
    "options": "Item"
-  },
-  {
-   "fieldname": "item_specifics",
-   "fieldtype": "Text",
-   "in_list_view": 1,
-   "label": "Item Specifics"
   },
   {
    "fieldname": "particulars",

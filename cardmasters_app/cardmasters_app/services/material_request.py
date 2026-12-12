@@ -12,7 +12,7 @@ from frappe.utils import cint, cstr, flt, get_datetime, getdate, sbool
 
 EDITABLE_FIELDS = (
     "qty", "rate", "uom", "conversion_factor", "schedule_date",
-    "custom_item_specifics", "custom_particulars",
+    "custom_particulars",
 )
 
 
@@ -91,8 +91,7 @@ def update_material_request_details(material_request, items, modified, confirm_w
         if not row.uom or not row.schedule_date:
             frappe.throw(_("Row {0}: UOM and Required By are required.").format(row.idx))
         row.schedule_date = getdate(row.schedule_date)
-        for field in ("custom_item_specifics", "custom_particulars"):
-            row.set(field, cstr(row.get(field)).strip())
+        row.custom_particulars = cstr(row.custom_particulars).strip()
 
         stock_qty = flt(row.qty * row.conversion_factor, row.precision("stock_qty"))
         row_quantity_changed = any(row.get(f) != before[f] for f in ("qty", "uom", "conversion_factor"))
@@ -211,7 +210,7 @@ def _check_workflow_permission(doc):
 def _work_order_warning(doc, changes):
     messages = []
     labels = {"qty": _("Quantity"), "uom": _("UOM"), "conversion_factor": _("Conversion Factor"),
-              "schedule_date": _("Required By"), "custom_item_specifics": _("Item Specifics"),
+              "schedule_date": _("Required By"),
               "custom_particulars": _("Particulars")}
     for row, before, changed in changes:
         fields = [field for field in changed if field in labels]

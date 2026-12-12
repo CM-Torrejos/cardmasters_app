@@ -128,7 +128,6 @@ async function open_work_order_from_return_row(frm, row) {
 	set_work_order_value(work_order, 'custom_document_item_id', row.so_detail);
 	set_work_order_value(work_order, 'custom_customer', frm.doc.customer);
 	set_work_order_value(work_order, 'custom_for_branch', frm.doc.branch);
-	set_work_order_value(work_order, 'custom_item_specifics', row.custom_item_specifics || so_item.custom_item_specifics);
 	set_work_order_value(work_order, 'custom_particulars', get_backjob_particulars(row.custom_particulars || so_item.custom_particulars));
 	set_work_order_value(work_order, 'description', row.description);
 
@@ -212,7 +211,6 @@ async function make_delivery_note_from_sales_return(frm) {
 		delivery_note_item.warehouse = returned_row.warehouse;
 		delivery_note_item.batch_no = returned_row.batch_no;
 		delivery_note_item.use_serial_batch_fields = 1;
-		delivery_note_item.custom_item_specifics = returned_row.custom_item_specifics;
 	});
 
 	frappe.set_route('Form', 'Delivery Note', delivery_note.name);

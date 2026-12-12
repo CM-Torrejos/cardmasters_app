@@ -31,7 +31,6 @@ def before_job_card_save(doc, method):
 	doc.custom_artist_assigned = wo.get("custom_artist_assigned")
 	doc.custom_deadline = wo.get("custom_deadline")
 	doc.custom_item = wo.get("item_name")
-	doc.custom_item_specifics = wo.get("custom_item_specifics")
 	doc.custom_particulars = wo.get("custom_particulars")
 	doc.custom_remarks = wo.get("custom_remarks")
 	doc.custom_remarks_production = wo.get("custom_remarks_production")

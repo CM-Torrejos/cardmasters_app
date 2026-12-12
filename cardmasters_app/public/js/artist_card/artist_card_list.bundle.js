@@ -26,6 +26,20 @@ frappe.views.ListView.prototype.validate_filters = function (filters) {
 };
 
 function setup_multiselect_columns(listview) {
+    const artists = listview.meta.fields.find((df) => df.fieldname === "artists");
+    const selector = listview.sort_selector;
+    const can_sort_artists = selector && is_multiselect(artists) &&
+        frappe.perm.has_perm(listview.doctype, artists.permlevel, "read") &&
+        listview.meta.fields.some((df) => df.fieldname === "first_artist" &&
+            frappe.perm.has_perm(listview.doctype, df.permlevel, "read"));
+
+    if (can_sort_artists) {
+        selector.args.options.push({ fieldname: "first_artist", label: artists.label });
+        if (selector.sort_by === "first_artist") selector.args.sort_by_label = artists.label;
+        selector.make();
+        listview._add_field("first_artist");
+    }
+
     // Give only the settings dialog a scalar representation for its field picker.
     listview.show_list_settings = function () {
         const fields = this.meta.fields.map((df) =>
@@ -60,7 +74,12 @@ function setup_multiselect_columns(listview) {
     listview.render_header = function (...args) {
         header.apply(this, args);
         for (const { df } of this.columns.filter((col) => is_multiselect(col.df))) {
-            this.$result.find(`[data-sort-by="${df.fieldname}"]`).removeAttr("data-sort-by title");
+            const cell = this.$result.find(`[data-sort-by="${df.fieldname}"]`);
+            if (can_sort_artists && df.fieldname === "artists") {
+                cell.attr("data-sort-by", "first_artist");
+            } else {
+                cell.removeAttr("data-sort-by title");
+            }
         }
     };
 

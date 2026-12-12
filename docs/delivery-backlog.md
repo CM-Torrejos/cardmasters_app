@@ -12,7 +12,7 @@ After stock preparation and before Delivery Note submission, each involved Work 
 
 All document changes roll back if any step fails. A repeated submission rejects already submitted notes. Existing submitted entries are never cancelled or reposted to another month.
 
-Item Specifics and Particulars retain Allow on Submit = 0. The System Manager action applies the existing surrounding-whitespace cleanup through targeted server-side child updates and updates Payment Method and Production Branch through targeted header updates. It records an additional comment identifying cleaned rows. It never changes metadata or exposes ordinary editing of submitted item fields.
+Particulars retains Allow on Submit = 0. The System Manager action applies the existing surrounding-whitespace cleanup through targeted server-side child updates and updates Payment Method and Production Branch through targeted header updates. It records an additional comment identifying cleaned rows. It never changes metadata or exposes ordinary editing of submitted item fields.
 
 Deployment: clear the site cache to load the new client hook.
 

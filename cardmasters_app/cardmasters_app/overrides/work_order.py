@@ -3,6 +3,12 @@ from erpnext.manufacturing.doctype.work_order.work_order import WorkOrder
 from frappe.utils import cint, flt
 
 class CustomWorkOrder(WorkOrder):
+    def validate_work_order_against_so(self):
+        if not self.sales_order_item or self.product_bundle_item or self.production_plan_sub_assembly_item:
+            return super().validate_work_order_against_so()
+        from cardmasters_app.cardmasters_app.services.production_balance import validate_allocation
+        validate_allocation(self, self.qty)
+
     def set_work_order_operations(self):
         super().set_work_order_operations()
         for row in self.operations:

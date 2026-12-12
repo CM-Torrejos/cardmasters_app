@@ -68,19 +68,16 @@ def _update_order_header(order):
     # existing whitespace cleanup, without changing metadata or saving the order.
     cleaned_rows = []
     for row in order.items:
-        changes = {}
-        for fieldname in ("custom_item_specifics", "custom_particulars"):
-            value = row.get(fieldname)
-            if value and str(value).strip() != value:
-                changes[fieldname] = str(value).strip()
-        if changes:
+        value = row.get("custom_particulars")
+        if value and str(value).strip() != value:
+            changes = {"custom_particulars": str(value).strip()}
             frappe.db.set_value("Sales Order Item", row.name, changes, update_modified=False)
             row.update(changes)
             cleaned_rows.append(str(row.idx))
     order.db_set({"custom_payment_method": _payment_method(order), "custom_production_branch": BRANCH})
     order.add_comment("Comment", "Updated Payment Method and Branch to enable submission of Delivery Note backlog.")
     if cleaned_rows:
-        order.add_comment("Comment", "Trimmed surrounding whitespace from Item Specifics/Particulars on rows "
+        order.add_comment("Comment", "Trimmed surrounding whitespace from Particulars on rows "
                           + ", ".join(cleaned_rows) + " through the System Manager backlog action; Allow on Submit remains off.")
 
 

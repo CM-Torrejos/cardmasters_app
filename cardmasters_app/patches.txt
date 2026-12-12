@@ -26,3 +26,7 @@ cardmasters_app.cardmasters_app.patches.remove_workstation_jobs_completion # cle
 cardmasters_app.cardmasters_app.patches.remove_work_order_parent_link # clean up fields reintroduced by the production fixture export
 cardmasters_app.cardmasters_app.patches.update_sales_order_sponsorship
 cardmasters_app.cardmasters_app.patches.use_native_manufacture_request
+cardmasters_app.cardmasters_app.patches.backfill_first_artist
+cardmasters_app.cardmasters_app.patches.index_work_order_sales_item
+cardmasters_app.cardmasters_app.patches.retire_item_specifics
+cardmasters_app.cardmasters_app.patches.setup_sales_order_updates

@@ -64,7 +64,7 @@ function show_material_request_update_details(frm) {
 	const meta = frappe.get_meta('Material Request Item');
 	const precision = fieldname => meta.fields.find(field => field.fieldname === fieldname)?.precision;
 	const editable_fields = ['qty', 'rate', 'uom', 'conversion_factor', 'schedule_date', 'warehouse', 'from_warehouse',
-		'custom_item_specifics', 'custom_particulars'];
+		'custom_particulars'];
 	const data = (frm.doc.items || []).map(row => ({
 		docname: row.name,
 		item_code: row.item_code,
@@ -152,7 +152,6 @@ function show_material_request_update_details(frm) {
 					read_only_depends_on: 'eval:!!doc.docname',
 					get_query: () => ({ filters: { company: frm.doc.company, is_group: 0 } })
 				})),
-				{ fieldname: 'custom_item_specifics', fieldtype: 'Small Text', label: __('Item Specifics'), in_list_view: 1 },
 				{ fieldname: 'custom_particulars', fieldtype: 'Text Editor', label: __('Particulars'), in_list_view: 1 }
 			]
 		}],
@@ -165,7 +164,6 @@ function show_material_request_update_details(frm) {
 			}
 			const items = values.items.map(row => ({
 				...row,
-				custom_item_specifics: String(row.custom_item_specifics || '').trim(),
 				custom_particulars: String(row.custom_particulars || '').trim()
 			}));
 			update(items);
@@ -359,7 +357,6 @@ async function open_work_order_from_material_request_row(frm, row) {
 	set_work_order_value(work_order, 'custom_document', 'Material Request');
 	set_work_order_value(work_order, 'custom_document_id', defaults.material_request);
 	set_work_order_value(work_order, 'custom_document_item_id', defaults.material_request_item);
-	set_work_order_value(work_order, 'custom_item_specifics', defaults.custom_item_specifics);
 	set_work_order_value(work_order, 'custom_customer', defaults.custom_customer);
 
 	frappe.set_route('Form', 'Work Order', work_order.name);

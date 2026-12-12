@@ -43,6 +43,7 @@ frappe.ui.form.on('Work Order', {
 	},
 
 	refresh: function(frm) {
+		cardmasters.production.refresh(frm);
 		const invalid_statuses = ['On Hold', 'Cancelled', 'Closed'];
 		filter_work_order_make_buttons(frm);
 		autofill_work_order_batch_source_fields(frm);
@@ -169,12 +170,6 @@ frappe.ui.form.on('Work Order', {
                             fieldtype: 'Float',
                             default: frm.doc.qty,
                             reqd: 1
-                        },
-                        {
-                            label: 'Item Specifics',
-                            fieldname: 'custom_item_specifics',
-                            fieldtype: 'Small Text',
-                            default: frm.doc.custom_item_specifics
                         },
                         {
                             label: 'Particulars',
@@ -311,7 +306,6 @@ frappe.ui.form.on('Work Order', {
                             args: {
                                 docname: frm.doc.name,
                                 qty: values.qty,
-                                item_specifics: values.custom_item_specifics,
                                 particulars: values.custom_particulars,
                                 operations: values.operations,
                                 confirmed_produced_qty: confirmedProducedQty

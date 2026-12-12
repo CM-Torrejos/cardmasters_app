@@ -20,9 +20,9 @@ def get_sales_return_work_order_items(delivery_note):
     )
 
 @frappe.whitelist()
-def update_work_order_details(docname, qty, item_specifics=None, particulars=None, operations=None, confirmed_produced_qty=None):
+def update_work_order_details(docname, qty, particulars=None, operations=None, confirmed_produced_qty=None):
     from cardmasters_app.cardmasters_app.services.work_order import update_work_order_details as update_details
-    return update_details(docname, qty, item_specifics, particulars, operations, confirmed_produced_qty)
+    return update_details(docname, qty, particulars, operations, confirmed_produced_qty)
 
 @frappe.whitelist()
 def get_damages_and_returns_defaults(docname):
@@ -42,7 +42,7 @@ def get_sales_order_item_work_order_defaults(so_detail):
     return frappe.db.get_value(
         "Sales Order Item",
         so_detail,
-        ["bom_no", "custom_item_specifics", "custom_particulars", "delivery_date", "custom_delivery_time"],
+        ["bom_no", "custom_particulars", "delivery_date", "custom_delivery_time"],
         as_dict=True,
     ) or {}
 
@@ -103,7 +103,6 @@ def get_material_request_item_work_order_defaults(material_request, material_req
         "material_request": mr.name,
         "material_request_item": row.name,
         "project": row.project,
-        "custom_item_specifics": row.get("custom_item_specifics"),
         "custom_customer": sales_order_customer,
         "custom_production_type": "Make to Order (Internal)" if has_batch else "Make to Stock",
     }

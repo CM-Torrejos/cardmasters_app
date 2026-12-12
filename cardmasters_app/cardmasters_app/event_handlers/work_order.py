@@ -126,20 +126,13 @@ def pull_sales_order_details(doc, method=None):
 				so_item_row = row
 				break
 
-	# --- Pulls and sets the matched item row's specifics and particulars
+	# --- Pulls and sets the matched item row's particulars
 	if so_item_row:
 
-		so_item_specifics = so_item_row.get("custom_item_specifics")
 		so_item_particulars = so_item_row.get("custom_particulars")
 		so_has_advance_withdrawal = so_item_row.get("custom_has_advance_withdrawal")
 
 		doc.custom_has_advance_withdrawal = so_has_advance_withdrawal
-
-		# Checks if theres item specifics to pull
-		if not so_item_specifics:
-			doc.custom_item_specifics = ""
-		else:
-			doc.custom_item_specifics = so_item_specifics
 
 		# Checks if theres item particulars to pull
 		if not so_item_particulars:
@@ -150,7 +143,7 @@ def pull_sales_order_details(doc, method=None):
 	else:
 		hint = (f"SO Item not matched. Checked sales_order_item={getattr(doc, 'sales_order_item', None)} "
 				f"and production_item={getattr(doc, 'production_item', None)}.")
-		frappe.msgprint(f"Could not copy item-level specifics/particulars. {hint}",
+		frappe.msgprint(f"Could not copy item-level particulars. {hint}",
 						alert=True, indicator="orange")
 	
 	# --- Pull and sets header values

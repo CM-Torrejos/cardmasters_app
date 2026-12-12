@@ -62,7 +62,7 @@ def execute(filters=None):
 
         # --- CUSTOM MODIFICATION START: Extract SO directly from standard SLE batch convention ---
         if filters.get("segregate_serial_batch_bundle") and sle.get("batch_no"):
-            # Splitting '{so_name} - {itemcode}:{itemspecifics}' to isolate '{so_name}'
+            # Splitting '{so_name} - {itemcode}:{legacy suffix}' to isolate '{so_name}'
             sle["sales_order_reference"] = sle.batch_no.split(" - ")[0]
         # --- CUSTOM MODIFICATION END ---
 

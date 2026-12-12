@@ -114,7 +114,7 @@ test('Quotation replaces only its own editor and restricts it to writable open s
 	}
 });
 
-test('Quotation sends particulars without deprecated specifics and reloads only after success', async () => {
+test('Quotation sends particulars and reloads only after success', async () => {
 	let dialog, request, reloads = 0, failure = true;
 	const context = load('quotation.js', {
 		ui: { form: { on() {} }, Dialog: class {
@@ -127,12 +127,10 @@ test('Quotation sends particulars without deprecated specifics and reloads only 
 		show_alert() {}
 	});
 	const frm = { is_dirty: () => false, has_perm: () => true, doc: { name: 'QTN-1', modified: 'original',
-		items: [{ name: 'ROW-1', item_code: 'ITEM-1', custom_particulars: 'Old particulars', custom_item_specifics: 'Legacy value' }] },
+		items: [{ name: 'ROW-1', item_code: 'ITEM-1', custom_particulars: 'Old particulars' }] },
 		reload_doc: async () => { reloads++; } };
 	context.show_quotation_update_details(frm);
 	assert.equal(dialog.fields[0].data[0].custom_particulars, 'Old particulars');
-	assert.equal(dialog.fields[0].data[0].custom_item_specifics, undefined);
-	assert.ok(!dialog.fields[0].fields.some(field => field.fieldname === 'custom_item_specifics'));
 	const values = { items: [{ docname: 'ROW-1', custom_particulars: ' New particulars ' }] };
 	dialog.primary_action(values);
 	await new Promise(setImmediate);
@@ -144,7 +142,6 @@ test('Quotation sends particulars without deprecated specifics and reloads only 
 	assert.equal(request.method, 'cardmasters_app.cardmasters_app.api.quotation.update_details');
 	assert.equal(request.args.modified, 'original');
 	assert.equal(request.args.items[0].custom_particulars, 'New particulars');
-	assert.equal(request.args.items[0].custom_item_specifics, undefined);
 	assert.equal(reloads, 1);
 	assert.equal(dialog.hidden, true);
 });

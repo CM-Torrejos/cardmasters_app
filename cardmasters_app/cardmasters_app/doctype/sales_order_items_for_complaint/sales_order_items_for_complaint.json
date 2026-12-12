@@ -13,7 +13,6 @@
   "complaint",
   "sales_order_item",
   "column_break_xkvx",
-  "item_specifics",
   "particulars"
  ],
  "fields": [
@@ -46,11 +45,6 @@
   {
    "fieldname": "column_break_xkvx",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "item_specifics",
-   "fieldtype": "Text",
-   "label": "Item Specifics"
   },
   {
    "fieldname": "particulars",
