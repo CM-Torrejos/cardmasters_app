@@ -14,7 +14,6 @@
   "point_persons",
   "section_break_xihk",
   "item_code",
-  "item_specifics",
   "particulars",
   "column_break_kpxd",
   "qty",
@@ -111,12 +110,6 @@
    "in_list_view": 1,
    "label": "Item Code",
    "options": "Item"
-  },
-  {
-   "fieldname": "item_specifics",
-   "fieldtype": "Text",
-   "label": "Item Specifics",
-   "max_height": "50px"
   },
   {
    "fieldname": "particulars",

@@ -343,7 +343,7 @@ def _validate_work_order_batch_source(
 	)
 
 
-def resolve_sales_order_batch(so_name, so_detail, item_code, item_specifics=None):
+def resolve_sales_order_batch(so_name, so_detail, item_code):
 	"""Resolve a Sales Order Item batch without creating one."""
 	work_order_batch = None
 	if so_name and so_detail and _has_field("Work Order", "custom_batch"):
@@ -369,18 +369,16 @@ def resolve_sales_order_batch(so_name, so_detail, item_code, item_specifics=None
 	if found_batch:
 		return found_batch
 
-	if item_specifics is None:
-		item_specifics = frappe.db.get_value(
-			"Sales Order Item", so_detail, "custom_item_specifics"
-		)
-
-	legacy_name = f"{so_name} - {item_code}:{(item_specifics or '').strip()}"
-	legacy_name = legacy_name.strip()[:BATCH_NAME_MAX_LEN]
-
-	if frappe.db.exists("Batch", legacy_name):
-		return legacy_name
-
-	return frappe.db.get_value("Batch", {"batch_id": legacy_name}, "name")
+	# Historical batch names are frozen. Never guess from an item code shared by other rows.
+	if "__CardmastersLegacyBatch" not in frappe.db.get_tables():
+		return None
+	rows = frappe.db.sql(
+		"""SELECT b.name FROM `__CardmastersLegacyBatch` l
+		   JOIN `tabBatch` b ON b.name=l.batch AND b.item=%s
+		   WHERE l.sales_order_item=%s AND l.sales_order=%s""",
+		(item_code, so_detail, so_name),
+	)
+	return rows[0][0] if rows else None
 
 
 def resolve_material_request_batch(material_request, material_request_item, item_code):
@@ -505,10 +503,6 @@ def create_or_assign_work_order_batch(doc, method=None):
 # DELETED FUNCTIONS — explicitly removed per architectural decision
 # ---------------------------------------------------------------------------
 #
-#   build_batch_name(so_name, item_code, item_specifics)
-#       Removed: item_specifics was the root cause of the costing bug.
-#       No shim. No migration path.
-#
 #   _find_existing_batch_by_convention(batch_name)
 #       Removed: new batches are looked up directly by Batch.name.
 #       No shim. No migration path.
@@ -593,8 +587,7 @@ def set_batch_no_for_delivery_note(doc, method):
 
 	2. DIRECT / LEGACY READ-ONLY FALLBACK
 	   If no Work Order batch is available, read the canonical Batch.name
-	   directly, then reconstruct the legacy name using the old formula:
-	   "{SO} - {item_code}:{item_specifics}".
+	   directly, then check the preserved historical row mapping.
 
 	TODO: Remove the fallback once all open documents have Work Order custom_batch.
 
@@ -637,9 +630,8 @@ def set_batch_no_for_delivery_note(doc, method):
 		# Resolve the batch without creating one.
 		# ------------------------------------------------------------------
 		new_batch_name = f"{so_name}_{so_detail}"
-		item_specifics = (d.get("custom_item_specifics") or "").strip() or None
 		found_batch = resolve_sales_order_batch(
-			so_name, so_detail, item_code, item_specifics
+			so_name, so_detail, item_code
 		)
 
 		# ------------------------------------------------------------------

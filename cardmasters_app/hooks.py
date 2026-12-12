@@ -9,6 +9,7 @@ app_license = "mit"
 boot_session = "cardmasters_app.boot.boot_session"
 
 after_install = [
+    "cardmasters_app.cardmasters_app.patches.index_work_order_sales_item.execute",
     "cardmasters_app.cardmasters_app.services.sales_order_customer.ensure_history_field",
     "cardmasters_app.cardmasters_app.patches.add_workspace_card_filters.execute",
     "cardmasters_app.cardmasters_app.patches.add_soa_templates.execute",
@@ -49,6 +50,7 @@ doctype_js = {
     "Customer": "public/js/customer.js",
     "Sales Order": [
         "public/js/procurement_dashboard.js",
+        "public/js/production_review.js",
         "public/js/sales_order/installation.js",
         "public/js/sales_order_refactored.js", # SO client validations, edits, and discrepancy warning logic
         "public/js/sales_order/delivery_backlog.js"
@@ -59,6 +61,7 @@ doctype_js = {
     ],
     "Work Order": [
         "public/js/procurement_dashboard.js",
+        "public/js/production_review.js",
         "public/js/work_order/installation.js",
         "public/js/work_order.js", # Controlled qty edit form
         "public/js/work_order/operation_progress.js", # Submitted operation Progress dropdown
@@ -285,7 +288,7 @@ doc_events = {
         ],
         "before_save": [
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
-            "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_item_specifics_particulars_spaces"
+            "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_particulars_spaces"
         ],
         "before_update_after_submit": [
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
@@ -357,6 +360,8 @@ doc_events = {
 }
 
 override_whitelisted_methods = {
+    "erpnext.controllers.accounts_controller.update_child_qty_rate": "cardmasters_app.cardmasters_app.services.production_balance.update_child_qty_rate",
+    "erpnext.selling.doctype.sales_order.sales_order.get_work_order_items": "cardmasters_app.cardmasters_app.services.production_balance.get_work_order_items",
     "erpnext.stock.doctype.material_request.material_request.make_stock_entry": "cardmasters_app.cardmasters_app.api.stock_entry_sources.make_request_stock_entry",
     "frappe.model.workflow.apply_workflow": "cardmasters_app.cardmasters_app.services.sales_order_workflow.apply_manual_workflow",
     "erpnext.accounts.doctype.process_statement_of_accounts.process_statement_of_accounts.download_statements": "cardmasters_app.cardmasters_app.services.soa_templates.download_statements",

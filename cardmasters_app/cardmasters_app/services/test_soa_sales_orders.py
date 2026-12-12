@@ -140,10 +140,10 @@ class TestSalesOrderSOA(unittest.TestCase):
 
     def test_real_unbilled_order_appears_without_invoice_dependency(self):
         # Local financial records remain untouched; only a rollback-only statement is saved.
-        orders = frappe.get_all("Sales Order", filters={"docstatus": 1, "per_billed": 0},
+        orders = frappe.get_all("Sales Order", filters={"docstatus": 1, "per_billed": 0, "grand_total": [">", 0], "advance_paid": 0},
             fields=["name", "customer", "company", "transaction_date"], order_by="transaction_date desc", limit=1)
         if not orders:
-            self.skipTest("No submitted unbilled order available")
+            self.skipTest("No positive unbilled order without advance payments available")
         order = orders[0]
         doc = frappe.new_doc("Process Statement Of Accounts")
         doc.company = order.company

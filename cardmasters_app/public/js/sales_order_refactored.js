@@ -329,7 +329,6 @@
 						uom: d.uom,
 						fg_item: d.fg_item,
 						fg_item_qty: d.fg_item_qty,
-						custom_item_specifics: d.custom_item_specifics,
 						custom_particulars: d.custom_particulars
 					};
 				});
@@ -445,7 +444,6 @@
 					{ fieldtype: "Float", fieldname: "conversion_factor", label: __("Conversion Factor"), precision: get_precision("conversion_factor") },
 					{ fieldtype: "Float", fieldname: "qty", default: 0, read_only: 0, in_list_view: 1, label: __("Qty"), precision: get_precision("qty") },
 					{ fieldtype: "Currency", fieldname: "rate", options: "currency", default: 0, read_only: 0, in_list_view: 1, label: __("Rate"), precision: get_precision("rate") },
-					{ fieldtype: "Small Text", fieldname: "custom_item_specifics", in_list_view: 1, label: __("Item Specifics") },
 					{ fieldtype: "Text Editor", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
 				];
 				
@@ -508,10 +506,6 @@
 						const trans_items = values.trans_items
 						.filter((item) => !!item.item_code)
 						.map((item) => {
-							// Strip leading and trailing whitespace exactly like your Python script does
-							if (item.custom_item_specifics) {
-								item.custom_item_specifics = String(item.custom_item_specifics).trim();
-							}
 							if (item.custom_particulars) {
 								item.custom_particulars = String(item.custom_particulars).trim();
 							}
@@ -712,6 +706,7 @@
 	}
 	
 	async function render_sales_order_progress(frm) {
+		const production_review = cardmasters.production.refresh(frm);
 		const render_id = frm.__so_progress_render_id = (frm.__so_progress_render_id || 0) + 1;
 		const summary = frm.fields_dict.custom_progress_summary?.$wrapper;
 		const backjobs = frm.fields_dict.custom_backjob_summary?.$wrapper;
@@ -725,7 +720,8 @@
 
 		const sales_order_name = frm.doc.name;
 		dashboard?.html(progress_message(__("Loading procurement…")));
-		const [work_orders, procurement, subcontracting] = await Promise.all([
+		const [review, work_orders, procurement, subcontracting] = await Promise.all([
+			production_review,
 			frappe.xcall('frappe.client.get_list', {
 				doctype: 'Work Order',
 				filters: { docstatus: ['!=', 2] },
@@ -767,7 +763,7 @@
 		const work_order_cards = render_work_order_cards(
 			items.filter(item => !procurement_rows.has(item.name) || work_order_items.has(item.name)),
 			standard_work_orders, 'sales_order_item', withdrawals_by_work_order,
-			batch_delivery_by_work_order, procurement_rows
+			batch_delivery_by_work_order, procurement_rows, review
 		);
 		const backjob_cards = render_work_order_cards(
 			items.filter(item => backjob_items.has(item.name)),
@@ -837,14 +833,18 @@
 	}
 
 	function render_work_order_cards(
-		items, work_orders, row_link_field, withdrawals_by_work_order, batch_delivery_by_work_order, procurement_rows
+		items, work_orders, row_link_field, withdrawals_by_work_order, batch_delivery_by_work_order, procurement_rows, review
 	) {
+		const issues = new Map((review?.comparisons || []).filter(c => c.issue).map(c => [c.work_order, c.issue]));
 		return items.map(so_item => {
 			const linked_work_orders = work_orders.filter(wo => wo[row_link_field] === so_item.name);
-			const total_work_order_qty = linked_work_orders.reduce((total, wo) => total + Number(wo.qty || 0), 0);
+			const balance = review?.balances?.[so_item.name];
 			let rows = linked_work_orders.map(wo => `
 					<tr>
-						<td><a href="/app/work-order/${encodeURIComponent(wo.name)}" target="_blank"><strong>${escape_progress_value(wo.name)}</strong></a></td>
+						<td><a href="/app/work-order/${encodeURIComponent(wo.name)}" target="_blank"><strong>${escape_progress_value(wo.name)}</strong></a>
+							${issues.has(wo.name) ? `<div class="text-warning">${escape_progress_value(issues.get(wo.name))}</div>` : ""}
+							${["Closed", "Stopped"].includes(wo.status) ? `<div class="text-muted">${__("Archived")}</div>` : ""}
+						</td>
 						<td class="text-right">${escape_progress_value(wo.qty)}</td>
 						<td>${get_work_order_production_status(wo, escape_progress_value)}</td>
 						<td>${render_withdrawal_links(withdrawals_by_work_order[wo.name] || [], escape_progress_value)}</td>
@@ -854,9 +854,12 @@
 
 			if (!linked_work_orders.length) {
 				rows += `<tr class="so-progress-empty"><td colspan="6">${__('No Work Order created')}</td></tr>`;
-			} else if (procurement_rows && !procurement_rows.has(so_item.name) && Number(so_item.qty || 0) > total_work_order_qty) {
-				const remaining_qty = Number(so_item.qty || 0) - total_work_order_qty;
-				rows += `<tr class="so-progress-empty"><td colspan="6">${__('No Work Order created for remaining quantity')}: ${escape_progress_value(remaining_qty)}</td></tr>`;
+			}
+			if (balance && (!procurement_rows.has(so_item.name) || linked_work_orders.length)) {
+				const label = balance.ambiguous ? __("Check Work Order links. Totals incomplete.") :
+					__("Allocated {0} · Manufactured {1} · Needs Work Orders {2} · Minimum order {3} ({4})",
+						[balance.allocation, balance.manufactured, balance.remaining, balance.minimum].map(v => flt(v, 9)).concat(so_item.stock_uom));
+				rows += `<tr><td colspan="6" class="${balance.ambiguous || balance.minimum > balance.ordered ? 'text-danger' : 'text-muted'}">${escape_progress_value(label)}</td></tr>`;
 			}
 
 			return render_progress_card(so_item, progress_table([

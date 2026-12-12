@@ -276,7 +276,6 @@ def make_batched_material_transfer(source_name, target_doc=None):
                 source_parent.name,
                 source.name,
                 source.item_code,
-                source.get("custom_item_specifics"),
             )
             target.s_warehouse = get_batch_source_warehouse(
                 target.batch_no, target.transfer_qty, source_parent.company
@@ -360,7 +359,7 @@ def update_custom_child_fields(
     new_project_name=None, new_customer=None, expected_customer=None,
     customer_details=None, expected_modified=None,
 ):
-    from erpnext.controllers.accounts_controller import update_child_qty_rate 
+    from cardmasters_app.cardmasters_app.services.production_balance import update_child_qty_rate
     # BULLETPROOFING: Frappe sometimes parses arrays automatically from the frontend.
     # The standard core function strictly expects a string. We ensure both forms exist.
     if isinstance(trans_items, list):
@@ -401,7 +400,6 @@ def update_custom_child_fields(
             if (item.parenttype, item.parent, item.parentfield) != (parent_doctype, parent_doctype_name, child_docname):
                 frappe.throw(_("Item does not belong to this order."))
             values = {
-                "custom_item_specifics": row.get("custom_item_specifics"),
                 "custom_particulars": prepare_particulars(item, row.get("custom_particulars", item.custom_particulars)),
             }
             if parent_doctype == "Sales Order" and "custom_delivery_time" in row:

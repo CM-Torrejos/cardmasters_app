@@ -37,7 +37,6 @@ frappe.ui.form.on('Sales Order', {
 						uom: d.uom,
 						fg_item: d.fg_item,
 						fg_item_qty: d.fg_item_qty,
-						custom_item_specifics: d.custom_item_specifics,
 						custom_particulars: d.custom_particulars
 					};
 				});
@@ -133,7 +132,6 @@ frappe.ui.form.on('Sales Order', {
 					{ fieldtype: "Float", fieldname: "conversion_factor", label: __("Conversion Factor"), precision: get_precision("conversion_factor") },
 					{ fieldtype: "Float", fieldname: "qty", default: 0, read_only: 0, in_list_view: 1, label: __("Qty"), precision: get_precision("qty") },
 					{ fieldtype: "Currency", fieldname: "rate", options: "currency", default: 0, read_only: 0, in_list_view: 1, label: __("Rate"), precision: get_precision("rate") },
-					{ fieldtype: "Small Text", fieldname: "custom_item_specifics", in_list_view: 1, label: __("Item Specifics") },
 					{ fieldtype: "Text", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
 				];
 				
@@ -162,10 +160,6 @@ frappe.ui.form.on('Sales Order', {
 						const trans_items = this.get_values()["trans_items"]
 						.filter((item) => !!item.item_code)
 						.map((item) => {
-							// Strip leading and trailing whitespace exactly like your Python script does
-							if (item.custom_item_specifics) {
-								item.custom_item_specifics = String(item.custom_item_specifics).trim();
-							}
 							if (item.custom_particulars) {
 								item.custom_particulars = String(item.custom_particulars).trim();
 							}
@@ -367,7 +361,7 @@ frappe.ui.form.on('Sales Order', {
 						sales_order: frm.doc.name,
 						docstatus: ["!=", 2] // Exclude Cancelled
 					},
-					fields: ['name', 'workflow_state', 'item_name', 'status', 'qty', 'custom_item_specifics', 'custom_particulars', 'custom_bypass', 'sales_order_item']
+					fields: ['name', 'workflow_state', 'item_name', 'status', 'qty', 'custom_particulars', 'custom_bypass', 'sales_order_item']
 				},
 				callback: function(response) {
 					let work_orders = response.message || [];
@@ -402,7 +396,6 @@ frappe.ui.form.on('Sales Order', {
 									<th style="width: 12%;">Work Order</th>
 									<th style="width: 12%;">Item</th>
 									<th style="width: 6%;">Qty</th>
-									<th style="width: 13%;">Specifics</th>
 									<th style="width: 13%;">Particulars</th>
 									<th style="width: 14%;">Production Status</th>
 									<th style="width: 15%;">Consumption</th>
@@ -446,7 +439,6 @@ frappe.ui.form.on('Sales Order', {
 									<td><a href="/app/work-order/${wo.name}" target="_blank"><b>${wo.name}</b></a></td>
 									<td>${wo.item_name || ""}</td>
 									<td>${wo.qty}</td>
-									<td>${wo.custom_item_specifics || ""}</td>
 									<td>${wo.custom_particulars || ""}</td>
 									<td>${production_status}</td>
 									<td>${consumption_status}</td>
@@ -462,7 +454,6 @@ frappe.ui.form.on('Sales Order', {
 									<td class="missing-label">No Work Order</td>
 									<td>${so_item.item_name}</td>
 									<td>${remaining_qty}</td>
-									<td>${so_item.custom_item_specifics || ""}</td>
 									<td>${so_item.custom_particulars || ""}</td>
 									<td>Pending Creation</td>
 									<td>N/A</td>
@@ -492,7 +483,7 @@ frappe.ui.form.on('Sales Order', {
 			});
 		}
 		
-		// Validation check (may no longer be needed since specifics and particulars cna only be updated in update items now)
+		// Validation check (may no longer be needed since particulars can only be updated in update items now)
 		if (frm.doc.docstatus === 1 && !frm.custom_update_overridden) {
 			
 			// 1. Store a copy of Frappe's original save function

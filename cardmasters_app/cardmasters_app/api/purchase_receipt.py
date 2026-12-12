@@ -37,12 +37,10 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 			target.batch_no = procurement_batch(source_parent.name, source.name, source.item_code, create=True)
 			target.use_serial_batch_fields = 1
 		elif source.item_code and frappe.get_cached_value("Item", source.item_code, "has_batch_no"):
-			item_specifics = (source.get("custom_item_specifics") or "").strip() or None
 			found_batch = resolve_sales_order_batch(
 				so_name=source_parent.name,
 				so_detail=source.name,
 				item_code=source.item_code,
-				item_specifics=item_specifics,
 			)
 			if found_batch:
 				target.batch_no = found_batch

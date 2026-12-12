@@ -19,7 +19,6 @@ erpnext.utils.update_child_items = function (opts) {
             uom: d.uom,
             fg_item: d.fg_item,
             fg_item_qty: d.fg_item_qty,
-            custom_item_specifics: d.custom_item_specifics,
             custom_particulars: d.custom_particulars
         };
     });
@@ -134,7 +133,6 @@ erpnext.utils.update_child_items = function (opts) {
         },
         { fieldtype: "Float", fieldname: "qty", default: 0, read_only: 0, in_list_view: 1, label: __("Qty"), precision: get_precision("qty") },
         { fieldtype: "Currency", fieldname: "rate", options: "currency", default: 0, read_only: 0, in_list_view: 1, label: __("Rate"), precision: get_precision("rate") },
-        { fieldtype: "Small Text", fieldname: "custom_item_specifics", in_list_view: 1, label: __("Item Specifics") },
         { fieldtype: "Text", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
     ];
 

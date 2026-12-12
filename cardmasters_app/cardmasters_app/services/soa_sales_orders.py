@@ -159,7 +159,7 @@ def plain_description(item):
     from frappe.utils import strip_html
 
     details = " ".join(filter(None, [item.get("item_name") or item.get("item_code"),
-                                      item.get("custom_item_specifics"), item.get("custom_particulars")]))
+                                      item.get("custom_particulars")]))
     details = re.sub(r"\s+", " ", strip_html(details)).strip()
     return f"{item.qty:g} {item.uom} {details}"
 
@@ -197,7 +197,7 @@ def collect_statement(doc, customer, template):
     order_names = {row.name for row in orders}
     items = frappe.get_all("Sales Order Item", filters={"parent": ["in", list(order_names)], "docstatus": 1},
         fields=["name", "parent", "idx", "item_code", "item_name", "qty", "uom", "net_amount", "amount",
-                "custom_item_specifics", "custom_particulars", "cost_center"], order_by="parent asc, idx asc")
+                "custom_particulars", "cost_center"], order_by="parent asc, idx asc")
     schedules = frappe.get_all("Payment Schedule", filters={"parenttype": "Sales Order", "parent": ["in", list(order_names)], "docstatus": 1},
                               fields=["parent", "due_date", "payment_amount"])
     po_numbers = dict(frappe.get_all("Sales Order", filters={"name": ["in", list(order_names)]}, fields=["name", "po_no"], as_list=True))

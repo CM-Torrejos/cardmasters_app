@@ -99,7 +99,7 @@ class TestDeliveryBacklog(TestCase):
 
     def test_header_update_does_not_save_or_unlock_submitted_item_fields(self):
         order = MagicMock()
-        row = frappe._dict(name="SOI-TEST", idx=1, custom_item_specifics="  Legacy specifics  ", custom_particulars=" Details ")
+        row = frappe._dict(name="SOI-TEST", idx=1, custom_particulars=" Details ")
         order.items = [row]
         with patch.object(backlog, "_payment_method", return_value="Cash"), \
                 patch.object(backlog.frappe.db, "set_value") as set_value, \
@@ -109,7 +109,7 @@ class TestDeliveryBacklog(TestCase):
         order.save.assert_not_called()
         get_meta.assert_not_called()
         set_value.assert_called_once_with("Sales Order Item", "SOI-TEST",
-                                         {"custom_item_specifics": "Legacy specifics", "custom_particulars": "Details"},
+                                         {"custom_particulars": "Details"},
                                          update_modified=False)
         self.assertEqual(order.add_comment.call_count, 2)
 
@@ -180,12 +180,12 @@ def rollback_smoke_test(sales_order, delivery_note, target_month):
     """Exercise real local ERP controllers without committing business records."""
     try:
         order = frappe.get_doc("Sales Order", sales_order)
-        descriptions = [(row.name, str(row.custom_item_specifics).strip() if row.custom_item_specifics else row.custom_item_specifics,
+        descriptions = [(row.name,
                          str(row.custom_particulars).strip() if row.custom_particulars else row.custom_particulars) for row in order.items]
         result = backlog.submit_delivery_backlog(sales_order, frappe.as_json([delivery_note]), target_month)
         assert frappe.db.get_value("Delivery Note", delivery_note, "docstatus") == 1
         order.reload()
-        assert descriptions == [(row.name, row.custom_item_specifics, row.custom_particulars) for row in order.items]
+        assert descriptions == [(row.name, row.custom_particulars) for row in order.items]
         stock_count = frappe.db.count("Stock Entry")
         try:
             backlog.submit_delivery_backlog(sales_order, frappe.as_json([delivery_note]), target_month)

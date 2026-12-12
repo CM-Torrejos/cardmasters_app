@@ -9,29 +9,6 @@ frappe.ui.form.on('Stock Entry', {
     };
   },
 
-  onload(frm) {
-    // only for Manufacture pick-type entries from a Work Order
-    if (
-      !frm.doc.__islocal ||
-      frm.doc.docstatus !== 0 ||
-      frm.doc.purpose !== 'Material Transfer for Manufacture' ||
-      !frm.doc.work_order
-    ) return;
-    
-    // pull the WO, then map its custom_item_specifics
-    frappe.db.get_doc('Work Order', frm.doc.work_order)
-    .then(wo => {
-      wo.required_items.forEach(req => {
-        frm.doc.items.forEach(row => {
-          if (row.item_code === req.item_code && !row.custom_item_specifics) {
-            row.custom_item_specifics = req.custom_item_specifics;
-          }
-        });
-      });
-      frm.refresh_field('items');
-    });
-  },
-  
   refresh: function(frm) {
         // We check if the doc is new so we don't overwrite existing saved data unintentionally
         if (frm.is_new()) {
@@ -95,7 +72,6 @@ async function make_delivery_note_from_repack(frm) {
     delivery_note_item.warehouse = finished_good_row.t_warehouse;
     delivery_note_item.batch_no = finished_good_row.batch_no;
     delivery_note_item.use_serial_batch_fields = 1;
-    delivery_note_item.custom_item_specifics = finished_good_row.custom_item_specifics;
 
     frappe.set_route('Form', 'Delivery Note', delivery_note.name);
 }
@@ -145,7 +121,6 @@ async function make_repack_stock_entry_from_repack(frm) {
     row.s_warehouse = finished_good_row.t_warehouse;
     row.batch_no = finished_good_row.batch_no;
     row.use_serial_batch_fields = 1;
-    row.custom_item_specifics = finished_good_row.custom_item_specifics;
 
     frappe.set_route('Form', 'Stock Entry', stock_entry.name);
 }

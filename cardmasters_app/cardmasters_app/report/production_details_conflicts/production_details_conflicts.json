@@ -1,0 +1,54 @@
+{
+ "doctype": "Report",
+ "name": "Production Details Conflicts",
+ "report_name": "Production Details Conflicts",
+ "report_type": "Script Report",
+ "is_standard": "Yes",
+ "module": "Cardmasters App",
+ "ref_doctype": "Work Order",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Manufacturing Manager"
+  },
+  {
+   "role": "Manufacturing User"
+  },
+  {
+   "role": "Sales Manager"
+  },
+  {
+   "role": "Sales User"
+  },
+  {
+   "role": "CMv2 Production Coordinator"
+  },
+  {
+   "role": "CMv2 Production Head"
+  },
+  {
+   "role": "CM Production Head"
+  },
+  {
+   "role": "CMv2 Office Sales"
+  },
+  {
+   "role": "CM Office Sales"
+  },
+  {
+   "role": "CMv3 Office Sales"
+  },
+  {
+   "role": "CMv2 Workstation Leader"
+  },
+  {
+   "role": "CM Workstation Leader"
+  }
+ ],
+ "modified": "2026-12-12 12:00:00",
+ "owner": "Administrator",
+ "disabled": 0,
+ "prepared_report": 0
+}

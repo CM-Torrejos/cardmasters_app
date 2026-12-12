@@ -1,7 +1,7 @@
 // Observe the natural height of the active row. Animate its wrapper so the
 // animation never feeds its own intermediate heights back into the observer.
 (() => {
-    const fields = ':is([data-fieldname="custom_particulars"], [data-fieldname="particulars"], [data-fieldname="custom_item_specifics"])';
+    const fields = ':is([data-fieldname="custom_particulars"], [data-fieldname="particulars"])';
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let row;
     let previousHeight;

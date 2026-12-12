@@ -31,7 +31,7 @@ def sync_wo_from_so_master(doc, method=None):
 
         # Sync line-item text fields for these specific WOs
         for wo_info in work_orders:
-            update_wo_item_specifics(wo_info.name, item)
+            update_wo_particulars(wo_info.name, item)
 
         # Quantity Logic
         total_wo_qty = sum(wo.qty for wo in work_orders)
@@ -70,10 +70,9 @@ def update_wo_header_metadata(wo_name, so_doc):
     frappe.db.set_value("Work Order", wo_name, header_values, update_modified=True)
     frappe.clear_document_cache("Work Order", wo_name)
 
-def update_wo_item_specifics(wo_name, so_item):
+def update_wo_particulars(wo_name, so_item):
     """Pushes Line-Item specific fields."""
     item_values = {
-        "custom_item_specifics": so_item.get("custom_item_specifics") or "No Item Specifics",
         "custom_particulars": so_item.get("custom_particulars") or "No Item Particulars",
         "custom_has_advance_withdrawal": so_item.get("custom_has_advance_withdrawal")
     }
