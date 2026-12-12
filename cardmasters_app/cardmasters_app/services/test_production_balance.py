@@ -107,4 +107,4 @@ class TestProductionBalance(TestCase):
                 patch.object(pb, "load_balances", return_value={"line1": pb.Balance(100, allocation=75)}), \
                 patch("erpnext.controllers.accounts_controller.update_child_qty_rate"):
             with self.assertRaises(frappe.ValidationError):
-                pb.update_child_qty_rate("Sales Order", '[{"docname":"line1","item_code":"PVC","uom":"Box"}]', "SO")
+                pb._update_child_qty_rate("Sales Order", '[{"docname":"line1","item_code":"PVC","uom":"Box"}]', "SO")

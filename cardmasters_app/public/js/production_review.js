@@ -1,5 +1,15 @@
 frappe.provide("cardmasters.production");
 
+if (frappe.realtime && !cardmasters.production.listening) {
+    cardmasters.production.listening = true;
+    frappe.realtime.on("cm_sales_order_request", ({doctype, name}) => {
+        const frm = window.cur_frm;
+        if (!frm || frm.doctype !== doctype || frm.doc.name !== name) return;
+        if (doctype === "Work Order") cardmasters.production.refresh(frm);
+        else frm.__refresh_update_request?.();
+    });
+}
+
 cardmasters.production.refresh = async function (frm) {
     const token = (frm.__production_review_token || 0) + 1;
     frm.__production_review_token = token;
@@ -24,6 +34,29 @@ cardmasters.production.refresh = async function (frm) {
         return;
     }
     if (token !== frm.__production_review_token || frm.doc.name !== doc.name) return;
+    if (result.pending) {
+        const notice = $('<div class="cm-production-review alert alert-warning mb-2"></div>');
+        const names = {removed: __("Remove item"), custom_particulars: __("Particulars"),
+            custom_delivery_time: __("Delivery Time"), qty: __("Quantity"), uom: __("UOM")};
+        notice.append($("<strong>").text(__("Pending Sales Order changes by {0}", [result.pending.user])));
+        notice.append($("<p>").text(__("Production may continue with the current approved instructions.")));
+        const details = $("<details>").appendTo(notice);
+        details.append($("<summary>").text(__("View proposed changes")));
+        for (const c of result.pending.changes) {
+            const label = names[c.field] || __(frappe.model.unscrub(c.field));
+            const display = value => {
+                if (c.field !== "custom_particulars" || !value) return value ?? "—";
+                const t = document.createElement("template");
+                t.innerHTML = value;
+                t.content.querySelectorAll("p,div,li,br").forEach(el => el.after("\n"));
+                t.content.querySelectorAll("img").forEach(el => el.replaceWith(__("[Image]")));
+                return t.content.textContent.trim();
+            };
+            const change = c.field === "removed" ? label : `${label}: ${display(c.before)} → ${display(c.after)}`;
+            details.append($("<div>").css({whiteSpace: "pre-wrap", overflowWrap: "anywhere"}).text(change));
+        }
+        wrapper.prepend(notice);
+    }
     const conflicts = (result.comparisons || []).filter(row => row.issue);
     const unfinished = conflicts.filter(row => row.status !== "Completed");
     const balances = Object.values(result.balances || {});

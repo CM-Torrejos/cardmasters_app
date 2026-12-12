@@ -39,5 +39,21 @@ def get_review(sales_order, work_order=None):
                                           "custom_production_type", "custom_particulars"]):
             if wo.custom_production_type != "Backjob":
                 comparisons.append(review(items.get(wo.sales_order_item), wo, True))
-    return dict(comparisons=comparisons, balances={} if work_order else
+    notice = None
+    if work_order and comparisons:
+        from cardmasters_app.cardmasters_app.services.sales_order_updates import changes, pending
+        import json
+
+        request = pending(order.name)
+        if request:
+            row = frappe.db.get_value("Work Order", work_order, "sales_order_item")
+            original, proposed = json.loads(request.original), json.loads(request.proposal)
+            fields = changes(original, proposed).get(row)
+            if fields:
+                old = next(i for i in original["rows"] if i["docname"] == row)
+                new = next((i for i in proposed["rows"] if i.get("docname") == row), {})
+                notice = dict(user=request.requested_by, changes=[
+                    dict(field=k, before=old.get(k), after=new.get(k)) for k in fields
+                ])
+    return dict(pending=notice, comparisons=comparisons, balances={} if work_order else
                 {k: b.summary() for k, b in load_balances(order.items).items()})

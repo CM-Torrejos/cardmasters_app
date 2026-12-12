@@ -79,8 +79,8 @@
 			render_sales_order_progress(frm);
 			
 			// Set Update Items Button
+			set_update_items_button(frm);
 			if (frappe.model.can_write("Sales Order")) {
-				set_update_items_button(frm);
 				if (!frm.is_new() && frm.doc.docstatus !== 2) {
 					frm.add_custom_button(__("Sync Deadlines"), () => sync_deadlines(frm), __("Actions"));
 				}
@@ -277,28 +277,20 @@
 	}
 
 	function set_update_items_button(frm) {
-		
-		let settings = frappe.boot.cardmasters_settings;
-		
-		// 2. Check the kill switch: If disabled, exit the function immediately
-		if (settings && settings.item_details_validation_disabled) {
-			return; 
-		}
-		
-		if (frm.doc.docstatus === 1) {
-			
-			// 1. Remove the standard core button so users can't click it
-			frm.remove_custom_button('Update Items'); 
-			
-			// 2. Add your own button with the exact same name
-			frm.add_custom_button('Update Items', async () => {
+		return cardmasters.updates.setup(frm, async ctx => {
+				const {pending, access} = ctx;
+				const proposed = pending?.proposal;
+				const requesting = access.request;
+				const approving = access.approve && !!pending;
+				const sales_order = frm.doc.name;
 				const status = await frappe.xcall(
 					"cardmasters_app.cardmasters_app.services.sales_order_customer.customer_edit_status",
-					{sales_order: frm.doc.name}
+					{sales_order}
 				);
-				if (status.customer !== frm.doc.customer) {
+				if (frm.doc.name !== sales_order) return;
+				if (status.customer !== frm.doc.customer || status.modified !== ctx.modified) {
 					await frm.reload_doc();
-					frappe.msgprint(__("The customer changed. Open Update Items again."));
+					frappe.msgprint(__("The Sales Order changed. Open Update Items again."));
 					return;
 				}
 				
@@ -333,6 +325,9 @@
 					};
 				});
 				
+				if (proposed) {
+					dialog_data = proposed.rows.map(row => ({...row, name: row.docname || frappe.utils.get_random(10)}));
+				}
 				let pending_templates = 0;
 				const fields = [
 					{ fieldtype: "Data", fieldname: "docname", read_only: 1, hidden: 1 },
@@ -426,14 +421,8 @@
 								callback: (r) => {
 									if (!r.exc) {
 										if (this.doc.conversion_factor == r.message.conversion_factor) return;
-										const docname = this.doc.docname;
-										dialog.fields_dict.trans_items.df.data.some((doc) => {
-											if (doc.docname == docname) {
-												doc.conversion_factor = r.message.conversion_factor;
-												dialog.fields_dict.trans_items.grid.refresh();
-												return true;
-											}
-										});
+										this.doc.conversion_factor = r.message.conversion_factor;
+										dialog.fields_dict.trans_items.grid.refresh();
 									}
 								},
 							});
@@ -447,7 +436,7 @@
 					{ fieldtype: "Text Editor", fieldname: "custom_particulars", in_list_view: 1, label: __("Particulars") },
 				];
 				
-				let selected_customer = status.customer;
+				let selected_customer = proposed?.customer || status.customer;
 				const detail_fields = [
 					["contact_person", __("Contact Person"), "Contact", "frappe.contacts.doctype.contact.contact.contact_query"],
 					["customer_address", __("Billing Address"), "Address", "frappe.contacts.doctype.address.address.address_query"],
@@ -455,16 +444,18 @@
 				];
 
 				let dialog = new frappe.ui.Dialog({
-					title: __("Update Items"),
+					title: approving ? __("Review Update") : requesting ? __("Request Update") : __("Update Items"),
 					size: "extra-large",
 					fields: [
+						{fieldtype: "HTML", fieldname: "request_summary"},
+						...(requesting ? [{fieldtype: "Small Text", fieldname: "request_reason", label: __("Reason (optional)"), default: pending?.reason || ""}] : []),
 						...(status.locked ? [{
 							fieldtype: "HTML",
 							fieldname: "customer_lock_message",
 							options: frappe.utils.escape_html(status.lock_reason || __("Customer edit is permanently locked."))
 						}] : [{
 							fieldtype: "Link", fieldname: "new_customer", label: __("Customer"),
-							options: "Customer", default: status.customer, reqd: 1,
+							options: "Customer", default: selected_customer, reqd: 1,
 							get_query: () => ({filters: {disabled: 0}}),
 							onchange: function () {
 								const customer = this.get_value();
@@ -477,7 +468,7 @@
 							}
 						}, ...detail_fields.map(([fieldname, label, options, query]) => ({
 							fieldtype: "Link", fieldname, label, options,
-							default: status.customer_details[fieldname],
+							default: proposed ? proposed[fieldname] : status.customer_details[fieldname],
 							get_query: () => ({
 								query,
 								filters: {link_doctype: "Customer", link_name: selected_customer || ""}
@@ -487,12 +478,10 @@
 					],
 					primary_action: function () {
 						if (pending_templates) return;
-						if (has_reserved_stock) {
-							this.hide();
+						if (!requesting && has_reserved_stock) {
 							frappe.confirm(
 								__("The reserved stock will be released when you update items. Are you certain you wish to proceed?"),
-								() => this.update_items(),
-								() => this.show() 
+								() => this.update_items()
 							);
 						} else {
 							this.update_items();
@@ -512,6 +501,7 @@
 							item.price_list_rate = item.rate;
 							return item;
 						});
+						if (requesting) return cardmasters.updates.send(this, frm, ctx, trans_items, values);
 						const customer = values.new_customer;
 						const customer_changed = !status.locked && customer && customer !== status.customer;
 						const customer_details = {};
@@ -526,6 +516,7 @@
 
 						// PHASE 3: Define final execution API (Helper Function)
 						const proceed_with_update = (project_name = null) => {
+							if (approving) return cardmasters.updates.send(this, frm, ctx, trans_items, values, project_name);
 							frappe.call({
 								method: "cardmasters_app.cardmasters_app.api.sales_order.update_custom_child_fields",
 								freeze: true,
@@ -538,7 +529,7 @@
 									new_customer: customer_changed ? customer : undefined,
 									expected_customer: customer_changed || details_changed ? status.customer : undefined,
 									customer_details: details_changed ? customer_details : undefined,
-									expected_modified: customer_changed || details_changed ? status.modified : undefined
+									expected_modified: status.modified
 								},
 								callback: function () {
 									frm.reload_doc();
@@ -558,6 +549,7 @@
 										{ fieldtype: 'HTML', fieldname: 'instruction_message', options: '<div style="margin-bottom: 15px; font-size: 13px; color: var(--text-muted);">Updating this Sales Order introduces high-value items (100K+) or project-specific items.<br><br><b>A Project is required to proceed.</b> Please enter a unique name below to automatically create and link the project.</div>' },
 										{ label: 'Project Name', fieldname: 'project_name', fieldtype: 'Data', reqd: 1 }
 									], function(values) {
+										if (approving) return proceed_with_update(values.project_name);
 										frappe.call({
 											method: "cardmasters_app.cardmasters_app.api.sales_order.create_project_for_sales_order",
 											args: {
@@ -594,15 +586,14 @@
 							check_project_and_proceed();
 						}
 					},
-					primary_action_label: __("Update"),
+					primary_action_label: approving ? __("Approve & Update") : requesting ? (pending ? __("Save Request") : __("Request Update")) : __("Update"),
 				});
 				
 				dialog.show();
+				cardmasters.updates.decorate(dialog, frm, ctx);
 			});
-		}
-		
 	}
-	
+
 	function set_artist_card_button(frm, invalid_statuses) {
 		if (!invalid_statuses.includes(frm.doc.status)) {
 			frm.add_custom_button(__('Artist Card'), function() {

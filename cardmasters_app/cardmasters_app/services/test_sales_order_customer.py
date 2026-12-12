@@ -46,6 +46,13 @@ class TestSalesOrderCustomerHistory(TestCase):
         movement.run_method("on_change")
         self.assertTrue(customer_edit_status(self.order.name)["locked"])
 
+    def test_update_requests_do_not_lock_customer_corrections(self):
+        request = frappe.new_doc("Sales Order Update Request")
+        request.sales_order = self.order.name
+        for event in ("on_change", "on_trash"):
+            request.run_method(event)
+            self.assertFalse(customer_edit_status(self.order.name)["locked"])
+
     def test_missing_historical_evidence_is_locked(self):
         frappe.db.set_value("Sales Order", self.order.name, HISTORY_FIELD, None)
         self.assertTrue(customer_edit_status(self.order.name)["locked"])

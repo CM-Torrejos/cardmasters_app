@@ -359,7 +359,22 @@ def update_custom_child_fields(
     new_project_name=None, new_customer=None, expected_customer=None,
     customer_details=None, expected_modified=None,
 ):
-    from cardmasters_app.cardmasters_app.services.production_balance import update_child_qty_rate
+    from cardmasters_app.cardmasters_app.services.sales_order_updates import check_direct
+
+    if parent_doctype == "Sales Order":
+        order = check_direct(parent_doctype_name)
+        if expected_modified and expected_modified != str(order.modified):
+            frappe.throw(_("Sales Order changed. Reload and review the latest details."))
+    return _apply_update(parent_doctype, trans_items, parent_doctype_name, child_docname,
+                         new_project_name, new_customer, expected_customer, customer_details, expected_modified)
+
+
+def _apply_update(
+    parent_doctype, trans_items, parent_doctype_name, child_docname="items",
+    new_project_name=None, new_customer=None, expected_customer=None,
+    customer_details=None, expected_modified=None,
+):
+    from cardmasters_app.cardmasters_app.services.production_balance import _update_child_qty_rate as update_child_qty_rate
     # BULLETPROOFING: Frappe sometimes parses arrays automatically from the frontend.
     # The standard core function strictly expects a string. We ensure both forms exist.
     if isinstance(trans_items, list):

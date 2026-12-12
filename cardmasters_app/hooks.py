@@ -52,6 +52,7 @@ doctype_js = {
         "public/js/procurement_dashboard.js",
         "public/js/production_review.js",
         "public/js/sales_order/installation.js",
+        "public/js/sales_order/updates.js",
         "public/js/sales_order_refactored.js", # SO client validations, edits, and discrepancy warning logic
         "public/js/sales_order/delivery_backlog.js"
     ],
@@ -284,6 +285,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_usage" # Grant allocation ledger logic
         ],
         "on_cancel": [
+            "cardmasters_app.cardmasters_app.services.sales_order_updates.cancel_pending",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.manage_grant_usage"
         ],
         "before_save": [
@@ -291,6 +293,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.strip_particulars_spaces"
         ],
         "before_update_after_submit": [
+            "cardmasters_app.cardmasters_app.services.sales_order_updates.guard_form_edit",
             "cardmasters_app.cardmasters_app.event_handlers.sales_order.mark_credit_memo_as_sponsored",
             "cardmasters_app.cardmasters_app.services.sales_order_workflow.protect_sales_order_workflow",
             "cardmasters_app.cardmasters_app.services.outstanding_balance.set_sales_order_amounts",

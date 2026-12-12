@@ -105,7 +105,7 @@ def record_downstream_document(doc, method=None):
     # Desk activity (comments, assignments, versions, tags) is not business fulfillment.
     if doc.meta.module in ("Core", "Desk", "Custom", "Email", "Workflow", "Integrations", "Printing"):
         return
-    if doc.doctype in ("Artist Card", "Batch"):
+    if doc.doctype in ("Artist Card", "Batch", "Sales Order Update Request"):
         return
     if not frappe.get_meta("Sales Order").has_field(HISTORY_FIELD):
         return  # During first installation, fixtures can still be pending.

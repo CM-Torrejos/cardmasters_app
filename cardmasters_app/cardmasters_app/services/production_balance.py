@@ -106,6 +106,13 @@ def validate_change(item, balance, new_qty, replaced=False):
 
 @frappe.whitelist()
 def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+    if parent_doctype == "Sales Order":
+        from cardmasters_app.cardmasters_app.services.sales_order_updates import check_direct
+        check_direct(parent_doctype_name)
+    return _update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname)
+
+
+def _update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
     """Validate ERPNext's final converted quantities before the request transaction can commit."""
     from erpnext.controllers.accounts_controller import update_child_qty_rate as update
 
