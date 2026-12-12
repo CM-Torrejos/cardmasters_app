@@ -64,7 +64,10 @@ def run(site, apply, limit, audit):
                             parent=card.name, artist=artist, idx=idx, docstatus=card.docstatus,
                         )).db_insert()
                     # Make stale open forms reload before they can overwrite the new children.
-                    frappe.db.set_value("Artist Card", card.name, "modified", now_datetime())
+                    updates = {"modified": now_datetime()}
+                    if not current[card.name] and frappe.get_meta("Artist Card").has_field("first_artist"):
+                        updates["first_artist"] = missing[0]
+                    frappe.db.set_value("Artist Card", card.name, updates)
                     batch.append(card.name)
                 added += len(missing)
                 changed += 1
