@@ -337,13 +337,20 @@ def apply(order, final, project_name):
                   expected_modified=str(order.modified), customer_details=details)
 
 
+def _protected_details(order):
+    # Desk handles schedule permissions. Keep dates and times in request snapshots
+    # so an approval cannot silently overwrite a newer delivery schedule.
+    details = snapshot(order)
+    for row in details["rows"]:
+        del row["delivery_date"], row["custom_delivery_time"]
+    return details
+
+
 def guard_form_edit(doc, method=None):
-    # Delivery dates and times can be edited after submission in standard Desk.
-    # Enforce the same role boundary when a user saves those directly.
     previous = doc.get_doc_before_save()
     if not previous or previous.docstatus != 1 or doc.flags.ignore_permissions:
         return
-    if snapshot(previous) != snapshot(doc) and not access(doc).approve:
+    if _protected_details(previous) != _protected_details(doc) and not access(doc).approve:
         deny()
 
 

@@ -114,6 +114,38 @@ class TestSalesOrderUpdates(TestCase):
         with self.assertRaises(frappe.ValidationError):
             api.validate(self.order, self.proposal)
 
+    def test_form_edits_use_standard_permissions_outside_protected_fields(self):
+        edited = deepcopy(self.order)
+        edited.get_doc_before_save = lambda: self.order
+        edited.flags = frappe._dict()
+        edited.delivery_date = edited.items[0].delivery_date = "2026-12-23"
+        edited.custom_delivery_time = edited.items[0].custom_delivery_time = "14:30:00"
+        edited.po_no = "PO-123"
+        edited.items[0].warehouse = "Main"
+        with patch.object(api, "access", return_value=self.rights) as access:
+            api.guard_form_edit(edited)
+            access.assert_not_called()
+
+        # A direct reschedule must not let an older proposal overwrite the date.
+        with self.assertRaises(frappe.ValidationError):
+            api.ensure_fresh(edited, "v1", self.doc)
+
+    def test_form_schedule_change_cannot_mask_protected_edits(self):
+        edited = deepcopy(self.order)
+        edited.get_doc_before_save = lambda: self.order
+        edited.flags = frappe._dict()
+        edited.items[0].delivery_date = "2026-12-23"
+        with patch.object(api, "access", return_value=self.rights):
+            for field, value in (("qty", 51), ("rate", 6), ("custom_particulars", "Red"),
+                                 ("item_code", "OTHER"), ("uom", "Box"), ("conversion_factor", 2)):
+                with self.subTest(field=field), patch.dict(edited.items[0], {field: value}):
+                    with self.assertRaises(frappe.PermissionError):
+                        api.guard_form_edit(edited)
+            for field in api.HEADER:
+                edited.get = lambda k: "Other" if k == field else self.order.get(k)
+                with self.subTest(field=field), self.assertRaises(frappe.PermissionError):
+                    api.guard_form_edit(edited)
+
     def test_direct_updates_and_self_approval(self):
         with patch.object(api, "access", return_value=self.rights):
             with self.assertRaises(frappe.PermissionError):
