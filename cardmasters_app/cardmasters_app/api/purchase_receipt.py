@@ -3,6 +3,7 @@ from frappe.model.mapper import get_mapped_doc
 from frappe.utils import flt
 
 from cardmasters_app.cardmasters_app.services.batch_handler import resolve_sales_order_batch
+from cardmasters_app.cardmasters_app.services.procurement_balance import suggestions
 from cardmasters_app.cardmasters_app.services.procurement_source import check_document, is_retail
 
 
@@ -22,15 +23,23 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 
 	filtered_children = set((args or {}).get("filtered_children") or [])
 
+	source_order = frappe.get_doc("Sales Order", source_name)
+	check_document(source_order, source_order.company)
+	quantities = suggestions(source_order)
+
 	def set_missing_values(source, target):
 		check_document(source, target.company)
 		if procurement_only and not target.items:
-			frappe.throw(frappe._("No Procurement Service Items were selected from this order."))
+			frappe.throw(frappe._("No outstanding procurement service items were selected."))
 		target.run_method("set_missing_values")
 		target.run_method("calculate_taxes_and_totals")
 
 	def update_item(source, target, source_parent):
-		target.qty = flt(source.qty) if procurement_only else flt(source.qty) - flt(source.delivered_qty)
+		if source.name in quantities:
+			target.qty = quantities[source.name] / flt(source.conversion_factor or 1)
+			target.received_qty = target.qty
+		else:
+			target.qty = flt(source.qty) - flt(source.delivered_qty)
 		target.stock_qty = flt(target.qty) * flt(source.conversion_factor or 1)
 		target.sales_order = source_parent.name
 		target.sales_order_item = source.name
@@ -49,8 +58,8 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 	def item_condition(doc):
 		if filtered_children and doc.name not in filtered_children:
 			return False
-		if procurement_only:
-			return is_retail(doc.item_code)
+		if procurement_only or doc.name in quantities:
+			return quantities.get(doc.name, 0) > 0
 		return flt(doc.qty) > flt(doc.delivered_qty)
 
 	return get_mapped_doc(
@@ -126,7 +135,7 @@ def warn_matching_purchase_orders(doc, method=None):
 		return
 	rows = [
 		row for row in doc.items
-		if row.item_code and not (row.purchase_order or row.purchase_order_item)
+		if row.item_code and not (row.purchase_order or row.purchase_order_item) and not is_retail(row.item_code)
 	]
 	if not rows:
 		return
@@ -143,12 +152,7 @@ def warn_matching_purchase_orders(doc, method=None):
 			reference = row.get(field)
 			if not reference:
 				continue
-			detail = None
-			if is_retail(row.item_code):
-				detail = row.get(field + "_item")
-				if not detail:
-					continue
-			key = (row.item_code, reference, detail)
+			key = (row.item_code, reference)
 			field_keys[key] = set()
 			keys[(row.idx, field)] = key
 		if not field_keys:
@@ -158,12 +162,11 @@ def warn_matching_purchase_orders(doc, method=None):
 			"Purchase Order Item",
 			filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["<", 2],
 			         "item_code": ["in", sorted({key[0] for key in field_keys})], field: ["in", references]},
-			fields=["parent", "item_code", field + "_item", field],
+			fields=["parent", "item_code", field],
 		):
-			for detail in {None, line.get(field + "_item")}:
-				key = (line.item_code, line.get(field), detail)
-				if key in field_keys:
-					field_keys[key].add(line.parent)
+			key = (line.item_code, line.get(field))
+			if key in field_keys:
+				field_keys[key].add(line.parent)
 		matches.update({(field, key): names for key, names in field_keys.items()})
 
 	names = set().union(*matches.values())
@@ -178,7 +181,7 @@ def warn_matching_purchase_orders(doc, method=None):
 	}
 	table_rows = []
 	for (idx, field), key in keys.items():
-		item_code, reference, _detail = key
+		item_code, reference = key
 		doctype = "Sales Order" if field == "sales_order" else "Material Request"
 		order_links = [
 			f'<div>{link("Purchase Order", name)} <small class="text-muted">{escape(frappe._(orders[name]))}</small></div>'

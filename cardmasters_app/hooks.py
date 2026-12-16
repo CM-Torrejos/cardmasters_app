@@ -144,6 +144,13 @@ doc_events = {
         "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
     },
     "Purchase Order": {
+        "before_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        "on_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.compare",
+        "before_cancel": "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.procurement_balance.compare",
+        "before_mapping": "cardmasters_app.cardmasters_app.services.procurement_items.apply_order_suggestions",
+        "before_save": "cardmasters_app.cardmasters_app.services.procurement_balance.warn_draft",
+        "on_change": "cardmasters_app.cardmasters_app.services.procurement_balance.order_reopened",
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_work_order_source",
@@ -247,6 +254,7 @@ doc_events = {
         ]
     },
     "Material Request": {
+        "on_update_after_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.request_updated",
         "validate": "cardmasters_app.cardmasters_app.services.procurement_source.validate_request_items",
         "before_update_after_submit": "cardmasters_app.cardmasters_app.services.procurement_source.validate_request_items",
         "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
@@ -314,10 +322,17 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
+        "before_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        "on_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.compare",
+        "before_cancel": "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        "on_cancel": "cardmasters_app.cardmasters_app.services.procurement_balance.compare",
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
         ],
-        "before_save": "cardmasters_app.cardmasters_app.api.purchase_receipt.warn_matching_purchase_orders",
+        "before_save": [
+            "cardmasters_app.cardmasters_app.api.purchase_receipt.warn_matching_purchase_orders",
+            "cardmasters_app.cardmasters_app.services.procurement_balance.warn_draft",
+        ],
     },
     "Delivery Note": {
         "before_validate": "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
