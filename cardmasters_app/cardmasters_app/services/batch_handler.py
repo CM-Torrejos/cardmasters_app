@@ -9,7 +9,7 @@ from frappe.utils import nowdate
 BATCH_NAME_MAX_LEN = 100
 IDENTITY_SOURCE_SYSTEM = "system_generated"
 IDENTITY_SOURCE_LEGACY = "legacy_unresolved"
-BATCH_ASSIGNMENT_STOCK_ENTRY_TYPES = {"Manufacture", "Repack", "Material Transfer for Manufacture"}
+RECEIVED_DATE_STOCK_ENTRY_TYPES = {"Manufacture", "Repack", "Material Transfer for Manufacture"}
 
 
 # ---------------------------------------------------------------------------
@@ -515,23 +515,8 @@ def create_or_assign_work_order_batch(doc, method=None):
 # ---------------------------------------------------------------------------
 
 def set_batch_no_for_fg_on_manufacture_entry(doc, method):
-	"""
-	Assign the Work Order batch to the finished-goods line on a Manufacture or
-	batched Repack Stock Entry.
-
-	Triggered on: Stock Entry save, purpose/stock_entry_type = Manufacture or Repack.
-
-	Preconditions (hard errors)
-	---------------------------
-	- Stock Entry must be flagged custom_batched = 1
-	- Stock Entry must reference a Work Order
-	- Work Order must carry custom_batch
-	- A finished-goods receipt row must be identifiable
-	"""
-	if doc.custom_batched != 1:
-		return
-
-	if _get_stock_entry_type(doc) not in BATCH_ASSIGNMENT_STOCK_ENTRY_TYPES:
+	"""Assign the WO batch after ERPNext marks finished rows on save and submit."""
+	if doc.custom_batched != 1 or _get_stock_entry_type(doc) not in ("Manufacture", "Repack"):
 		return
 
 	work_order = _get_batch_work_order(doc)
@@ -549,25 +534,27 @@ def set_batch_no_for_fg_on_manufacture_entry(doc, method):
 			  "Create or repair the Work Order batch before making this Stock Entry.").format(wo.name)
 		)
 
-	# ------------------------------------------------------------------
-	# Locate every finished-goods receipt row. A Stock Entry can contain the
-	# production item more than once, and each matching row belongs to the same
-	# Work Order batch.
-	# ------------------------------------------------------------------
+	# A delegated component and the new output can share the same generic Item Code.
 	fg_rows = [
-		item
-		for item in doc.items
-		if item.item_code == wo.production_item
+		row for row in doc.items
+		if row.is_finished_item and not row.is_scrap_item
+		and row.t_warehouse and not row.s_warehouse
+		and row.item_code == wo.production_item
 	]
-
 	if not fg_rows:
-		frappe.throw(
-			_("Could not find the FG receipt row for {0}").format(wo.production_item)
-		)
+		frappe.throw(_("Could not find the FG receipt row for {0}").format(wo.production_item))
 
-	for fg_row in fg_rows:
-		fg_row.batch_no = batch_name
-		fg_row.db_set("batch_no", fg_row.batch_no)
+	for row in fg_rows:
+		if row.serial_and_batch_bundle:
+			batches = frappe.get_all(
+				"Serial and Batch Entry", filters={"parent": row.serial_and_batch_bundle}, pluck="batch_no"
+			)
+			if set(batches) != {batch_name} or (row.batch_no and row.batch_no != batch_name):
+				frappe.throw(_("Row {0}: Finished goods require Work Order batch {1}.").format(row.idx, batch_name))
+			continue
+
+		row.batch_no = batch_name
+		row.use_serial_batch_fields = 1
 
 
 # ---------------------------------------------------------------------------
@@ -684,7 +671,7 @@ def set_batch_received_date_on_population(doc, method):
 	if entry_type == "Repack" and doc.custom_batched != 1:
 		return
 
-	if entry_type not in BATCH_ASSIGNMENT_STOCK_ENTRY_TYPES:
+	if entry_type not in RECEIVED_DATE_STOCK_ENTRY_TYPES:
 		return
 
 	user_name = frappe.db.get_value("User", doc.modified_by, "full_name") or doc.modified_by

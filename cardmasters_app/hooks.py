@@ -202,6 +202,7 @@ doc_events = {
         ],
         "validate": [
             "cardmasters_app.cardmasters_app.doctype.balay.balay.validate_generated_transfer",
+            "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_no_for_fg_on_manufacture_entry",
             "cardmasters_app.cardmasters_app.event_handlers.stock_entry.before_save_stock_entry" # Set stock consumption accounts
         ],
         "before_cancel": [
@@ -216,9 +217,6 @@ doc_events = {
             "cardmasters_app.cardmasters_app.services.installation.sync_manufacture_entry",
             "cardmasters_app.cardmasters_app.doctype.balay.balay.before_cancel_generated_transfer",
             "cardmasters_app.cardmasters_app.api.return_processing.handle_return_processing_stock_entry_cancel" # Reopen returned item processing status when linked entry is cancelled
-        ],
-        "before_save": [
-            "cardmasters_app.cardmasters_app.services.batch_handler.set_batch_no_for_fg_on_manufacture_entry" # Assign WO batch to FG row
         ],
         "before_submit": [
             "cardmasters_app.cardmasters_app.api.stock_entry_sources.enforce_source_batches",
