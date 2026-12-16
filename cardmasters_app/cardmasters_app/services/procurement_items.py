@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from cardmasters_app.cardmasters_app.services.batch_handler import procurement_batch
+from .procurement_source import ProcurementSources, is_retail
 
 
 def procurement_service_rows(sales_order, document, doctype):
@@ -17,11 +17,7 @@ def procurement_service_rows(sales_order, document, doctype):
 	else:
 		frappe.get_doc(doctype, target.name).check_permission("write")
 
-	source = frappe.get_doc("Sales Order", sales_order)
-	source.check_permission("read")
-	if source.docstatus != 1 or source.company != target.company:
-		frappe.throw(_("Select a submitted Sales Order from the same company."))
-
+	source = ProcurementSources(target.company).document("Sales Order", sales_order)
 	linked = {row.sales_order_item for row in target.items}
 	target.set("items", [])
 	received = {}
@@ -38,7 +34,7 @@ def procurement_service_rows(sales_order, document, doctype):
 		used_qty = received.get(row.name) if doctype == "Purchase Receipt" else row.ordered_qty
 		if row.name in linked or row.stock_qty <= flt(used_qty):
 			continue
-		if not frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
+		if not is_retail(row.item_code):
 			continue
 		item = target.append("items", {
 			"item_code": row.item_code,
@@ -57,8 +53,6 @@ def procurement_service_rows(sales_order, document, doctype):
 
 		if doctype == "Purchase Receipt":
 			item.received_qty = item.qty
-			item.batch_no = procurement_batch(source.name, row.name, row.item_code, create=True)
-			item.use_serial_batch_fields = 1
 
 	target.set_missing_item_details()
 	return [

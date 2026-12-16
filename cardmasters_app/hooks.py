@@ -148,7 +148,7 @@ doc_events = {
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_work_order_source",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_subcontracting_settings",
-            "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
+            "cardmasters_app.cardmasters_app.services.procurement_source.validate_purchase_order",
         ],
     },
     "Process Statement Of Accounts": {
@@ -247,6 +247,8 @@ doc_events = {
         ]
     },
     "Material Request": {
+        "validate": "cardmasters_app.cardmasters_app.services.procurement_source.validate_request_items",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.procurement_source.validate_request_items",
         "on_update": "cardmasters_app.cardmasters_app.services.material_request.complete_production_on_submit",
     },
     "Sales Order": {
@@ -314,7 +316,6 @@ doc_events = {
     "Purchase Receipt": {
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.batch_handler.assign_procurement_batches",
-            "cardmasters_app.cardmasters_app.services.material_request.validate_manufacture_references",
         ],
         "before_save": "cardmasters_app.cardmasters_app.api.purchase_receipt.warn_matching_purchase_orders",
     },

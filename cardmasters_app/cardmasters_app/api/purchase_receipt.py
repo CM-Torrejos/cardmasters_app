@@ -2,7 +2,8 @@ import frappe
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import flt
 
-from cardmasters_app.cardmasters_app.services.batch_handler import procurement_batch, resolve_sales_order_batch
+from cardmasters_app.cardmasters_app.services.batch_handler import resolve_sales_order_batch
+from cardmasters_app.cardmasters_app.services.procurement_source import check_document, is_retail
 
 
 @frappe.whitelist()
@@ -22,6 +23,7 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 	filtered_children = set((args or {}).get("filtered_children") or [])
 
 	def set_missing_values(source, target):
+		check_document(source, target.company)
 		if procurement_only and not target.items:
 			frappe.throw(frappe._("No Procurement Service Items were selected from this order."))
 		target.run_method("set_missing_values")
@@ -33,10 +35,8 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 		target.sales_order = source_parent.name
 		target.sales_order_item = source.name
 
-		if frappe.get_cached_value("Item", source.item_code, "custom_procurement_service_item"):
-			target.batch_no = procurement_batch(source_parent.name, source.name, source.item_code, create=True)
-			target.use_serial_batch_fields = 1
-		elif source.item_code and frappe.get_cached_value("Item", source.item_code, "has_batch_no"):
+		# Previewing a receipt must not create inventory identities.
+		if source.item_code and not is_retail(source.item_code) and frappe.get_cached_value("Item", source.item_code, "has_batch_no"):
 			found_batch = resolve_sales_order_batch(
 				so_name=source_parent.name,
 				so_detail=source.name,
@@ -50,7 +50,7 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 		if filtered_children and doc.name not in filtered_children:
 			return False
 		if procurement_only:
-			return frappe.get_cached_value("Item", doc.item_code, "custom_procurement_service_item")
+			return is_retail(doc.item_code)
 		return flt(doc.qty) > flt(doc.delivered_qty)
 
 	return get_mapped_doc(
@@ -144,8 +144,8 @@ def warn_matching_purchase_orders(doc, method=None):
 			if not reference:
 				continue
 			detail = None
-			if field == "sales_order" and frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
-				detail = row.sales_order_item
+			if is_retail(row.item_code):
+				detail = row.get(field + "_item")
 				if not detail:
 					continue
 			key = (row.item_code, reference, detail)
@@ -158,9 +158,9 @@ def warn_matching_purchase_orders(doc, method=None):
 			"Purchase Order Item",
 			filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": ["<", 2],
 			         "item_code": ["in", sorted({key[0] for key in field_keys})], field: ["in", references]},
-			fields=["parent", "item_code", "sales_order_item", field],
+			fields=["parent", "item_code", field + "_item", field],
 		):
-			for detail in ((None, line.sales_order_item) if field == "sales_order" else (None,)):
+			for detail in {None, line.get(field + "_item")}:
 				key = (line.item_code, line.get(field), detail)
 				if key in field_keys:
 					field_keys[key].add(line.parent)

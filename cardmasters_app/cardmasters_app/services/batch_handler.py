@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils import nowdate
 
+from .procurement_source import ProcurementSources, is_retail
+
 # ---------------------------------------------------------------------------
 # CONSTANTS
 # ---------------------------------------------------------------------------
@@ -41,66 +43,70 @@ def _build_new_batch_name(so_name: str, soi_docname: str) -> str:
 	return name
 
 
-def procurement_batch(order, detail, item_code, create=False):
-	if not frappe.get_cached_value("Item", item_code, "has_batch_no"):
-		frappe.throw(_("Enable batch tracking on Procurement Service Item {0}.").format(item_code))
+def procurement_batch(source, *, create=False):
+	"""Use the resolved SO or independent Purchase MR line as the batch identity."""
+	if not frappe.get_cached_value("Item", source.item_code, "has_batch_no"):
+		frappe.throw(_("Enable batch tracking on Procurement Service Item {0}.").format(source.item_code))
 
-	line = frappe.db.get_value(
-		"Sales Order Item", {"parent": order, "name": detail, "docstatus": 1},
-		"item_code", for_update=create,
-	)
-	if line != item_code:
-		frappe.throw(_("Item {0} must match its submitted Sales Order line.").format(item_code))
-
-	batch_id = _build_new_batch_name(order, detail)
+	batch_id = _build_new_batch_name(source.parent, source.name)
+	if create:
+		# Serialize competing first receipts of the same source line.
+		code = frappe.db.get_value(
+			source.doctype, {"parent": source.parent, "name": source.name, "docstatus": 1},
+			"item_code", for_update=True,
+		)
+		if code != source.item_code:
+			frappe.throw(_("The procurement source changed. Reload the document."))
 	item = frappe.db.get_value("Batch", batch_id, "item", for_update=create)
-	if item == item_code:
+	if item == source.item_code:
 		return batch_id
 	if item or not create:
-		frappe.throw(_("Expected batch {0} for item {1}.").format(batch_id, item_code))
+		frappe.throw(_("Expected batch {0} for item {1}.").format(batch_id, source.item_code))
 
-	frappe.get_doc({
-		"doctype": "Batch", "batch_id": batch_id, "item": item_code,
-		"custom_sales_order": order, "custom_sales_order_item": detail,
+	values = {
+		"doctype": "Batch", "batch_id": batch_id, "item": source.item_code,
 		"custom_identity_source": IDENTITY_SOURCE_SYSTEM,
-	}).insert(ignore_permissions=True)
+	}
+	if source.doctype == "Sales Order Item":
+		values.update(custom_sales_order=source.parent, custom_sales_order_item=source.name)
+	frappe.get_doc(values).insert(ignore_permissions=True)
 	return batch_id
 
 
-def _map_procurement_receipt_order_line(row):
-	if not (row.purchase_order and row.purchase_order_item):
-		frappe.throw(_("Row {0} requires both a Purchase Order and a Purchase Order Item.").format(row.idx))
-	source = frappe.db.get_value(
-		"Purchase Order Item",
-		{"parent": row.purchase_order, "name": row.purchase_order_item, "docstatus": 1, "item_code": row.item_code},
-		["sales_order", "sales_order_item"], as_dict=True,
+def _original_receipt_batch(original, row):
+	# Reversals must still work after closure or a change to the original demand.
+	bundle = (
+		original.rejected_serial_and_batch_bundle
+		if row.return_qty_from_rejected_warehouse
+		else original.serial_and_batch_bundle
 	)
-	if not source or not (source.sales_order and source.sales_order_item):
-		frappe.throw(
-			_("Row {0} requires a matching submitted Purchase Order line linked to a Sales Order and Sales Order Item.")
-			.format(row.idx)
-		)
-	row.sales_order = source.sales_order
-	row.sales_order_item = source.sales_order_item
+	if bundle:
+		batches = set(frappe.get_all("Serial and Batch Entry", filters={"parent": bundle}, pluck="batch_no"))
+		if len(batches) == 1 and all(batches):
+			return batches.pop()
+	elif original.batch_no:
+		return original.batch_no
+	frappe.throw(_("Row {0}: Cannot identify the original receipt batch.").format(row.idx))
 
 
 def assign_procurement_batches(doc, method=None):
-	if doc.is_return:
-		return
 	receipt = doc.doctype == "Purchase Receipt"
+	if doc.is_return and not receipt:
+		return
+	sources = ProcurementSources(doc.company)
 	for row in doc.items:
-		if not row.item_code or not frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
-			continue
-		if receipt and (row.purchase_order or row.purchase_order_item):
-			_map_procurement_receipt_order_line(row)
-		order = row.sales_order if receipt else row.against_sales_order
-		detail = row.sales_order_item if receipt else row.so_detail
-		if not (order or detail):
-			continue
-		batch_id = procurement_batch(order, detail, row.item_code, create=receipt)
+		retail = is_retail(row.item_code)
 		if receipt:
+			source = sources.receipt(doc, row, retail=retail)
+			if not retail:
+				continue
+			batch_id = _original_receipt_batch(source, row) if doc.is_return else procurement_batch(source, create=True)
 			_validate_receipt_batch_allocation(row, batch_id)
 		else:
+			if not retail:
+				continue
+			source = sources.delivery(row)
+			batch_id = procurement_batch(source)
 			if row.batch_no and row.batch_no != batch_id:
 				frappe.throw(_("Row {0} requires batch {1}.").format(row.idx, batch_id))
 			if row.serial_and_batch_bundle:
