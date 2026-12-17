@@ -71,6 +71,14 @@ def load_balances(keys):
 
 		# The column names come from the fixed pair above. A linked MR is never counted again.
 		independent = "AND COALESCE(i.sales_order_item, '') = ''" if dt == "Material Request Item" else ""
+		# Rejected-only returns leave accepted stock unchanged. In ERPNext 15.115.0,
+		# returning 2 rejected units first on a Purchase Receipt line with 8 accepted
+		# left 8 in the ledger, but returning all 8 raised StockOverReturnError
+		# ("Cannot return more than 6.0"). ERPNext deducted the rejected return from
+		# the accepted quantity when calculating the return limit.
+		# Rare in practice. Keep native safeguards. If this recurs, check the installed
+		# controllers/sales_and_purchase_return.py mapping and validation for separate
+		# accepted and rejected totals per purchase_receipt_item before adding a workaround.
 		for row in frappe.db.sql(f"""
 			SELECT i.{link} AS detail, SUM(i.stock_qty) AS accepted
 			FROM `tabPurchase Receipt Item` i
