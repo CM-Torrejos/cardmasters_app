@@ -105,5 +105,7 @@ def get_procurement_progress(material_request):
     from cardmasters_app.cardmasters_app.api.sales_order import _procurement_progress
 
     request = frappe.get_doc("Material Request", material_request)
-    request.check_permission("read")
+    # A readable Work Order can link to a restricted procurement source.
+    if not frappe.has_permission("Material Request", "read", doc=request):
+        return None
     return _procurement_progress(request, include_materials=True)

@@ -656,12 +656,12 @@ async function render_work_order_procurement(frm) {
 				: 'cardmasters_app.cardmasters_app.api.material_request.get_procurement_progress',
 			sales_order ? { sales_order_name: sales_order, include_materials: true } : { material_request }
 		).catch(() => null) : null,
-		frm.is_new() ? [] : cardmasters.procurement.load_subcontracting('Work Order', frm.doc.name)
+		frm.is_new() ? null : cardmasters.procurement.load_subcontracting('Work Order', frm.doc.name)
 	]);
 	if (request !== frm.__procurement_request) return;
 	const overview = groups ? render_procurement_dashboard(Object.entries(groups), sales_order ? 'Sales Order' : 'Material Request')
-		: progress_message(has_source ? __('Procurement information unavailable.') : __('Link a Sales Order or Material Request to view procurement.'));
-	const scope = groups ? progress_message(__('Purchasing activity is shared across all work for {0}.', [frappe.utils.escape_html(sales_order || material_request)])) : '';
+		: has_source ? '' : progress_message(__('Link a Sales Order or Material Request to view procurement.'));
+	const scope = groups && overview ? progress_message(__('Purchasing activity is shared across all work for {0}.', [frappe.utils.escape_html(sales_order || material_request)])) : '';
 	wrapper.html(progress_card_styles() + scope + overview + cardmasters.procurement.render_subcontracting(subcontracting));
 }
 

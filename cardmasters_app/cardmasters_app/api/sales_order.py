@@ -10,7 +10,9 @@ from cardmasters_app.cardmasters_app.services.particulars import prepare_particu
 @frappe.whitelist()
 def get_sales_order_procurement_progress(sales_order_name: str, include_materials: bool = False):
     sales_order = frappe.get_doc("Sales Order", sales_order_name)
-    sales_order.check_permission("read")
+    # A readable Work Order can link to a restricted procurement source.
+    if not frappe.has_permission("Sales Order", "read", doc=sales_order):
+        return None
     return _procurement_progress(sales_order, include_materials)
 
 

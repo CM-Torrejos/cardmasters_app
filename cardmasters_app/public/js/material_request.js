@@ -429,5 +429,5 @@ async function render_material_request_procurement(frm) {
 		{material_request: frm.doc.name}).catch(() => null);
 	if (token !== frm.__procurement_request) return;
 	wrapper.html(groups ? progress_card_styles() + render_procurement_dashboard(Object.entries(groups), 'Material Request')
-		: progress_message(__('Procurement information unavailable.')));
+		: '');
 }
