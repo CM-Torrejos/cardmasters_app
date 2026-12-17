@@ -60,6 +60,11 @@ register_procurement_items("Purchase Order", {
 });
 
 frappe.ui.form.on("Purchase Order", {
+	setup(frm) {
+		// The legacy controller adds Tools after modern refresh handlers run.
+		frm.cscript.custom_refresh = () => frm.remove_custom_button(__("Link to Material Request"), __("Tools"));
+		$(document).off("shown.bs.modal.purchaseParticulars").on("shown.bs.modal.purchaseParticulars", () => show_order_particulars(frm));
+	},
 	async onload(frm) {
 		if (frm.is_new()) {
 			frm.subcontracting_settings = await frappe.xcall(
@@ -94,10 +99,28 @@ frappe.ui.form.on("Purchase Order", {
 
 frappe.ui.form.on("Purchase Order Item", {
 	items_add(frm, cdt, cdn) {
-		if (frm.doc.__manufacture_request) locals[cdt][cdn].material_request = frm.doc.__manufacture_request;
 		if (uses_subcontracted_services(frm)) {
 			locals[cdt][cdn].fg_item = frm.subcontracting_settings?.finished_good || null;
 		}
 		return sync_subcontract_work_order_source(frm);
 	},
 });
+
+// Keep ERPNext's Update Items controls and submission intact. Annotate the native item cell
+// by child ID so two purchases using the same generic code are distinguishable.
+function show_order_particulars(frm) {
+	const dialog = window.cur_dialog;
+	const grid = dialog?.fields_dict?.trans_items?.grid;
+	if (cur_frm !== frm || !grid || dialog.title !== __("Update Items")) return;
+	const by_name = new Map(frm.doc.items.map(row => [row.name, row.custom_particulars]));
+	const item = grid.docfields.find(df => df.fieldname === "item_code");
+	if (!item || ![...by_name.values()].some(Boolean)) return;
+	item.formatter = (code, df, options, row) => {
+		const text = by_name.get(row?.docname);
+		const label = frappe.utils.escape_html(code || "");
+		if (!text) return label;
+		const details = frappe.utils.escape_html(strip_html(text));
+		return `<span title="${details}">${label} · ${details}</span>`;
+	};
+	grid.refresh();
+}

@@ -81,7 +81,7 @@ frappe.provide("cardmasters.procurement");
 				</dl></div>${history}</article>`;
 		}).join('');
 		return render_progress_section(__('Procurement overview'),
-			`<p class="text-muted small">${__('Quantities are in stock units. Received includes direct receipts and returns.')}</p>` + cards);
+			`<p class="text-muted small">${__('Received shows accepted stock units less supplier returns, including direct purchases. Current stock may differ.')}</p>` + cards);
 	}
 
 	function load_subcontracting(source_type, source_name) {

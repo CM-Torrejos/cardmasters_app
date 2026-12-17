@@ -6,7 +6,8 @@ frappe.ui.form.on('Material Request', {
 			&& frm.doc.status !== 'Stopped' && frappe.model.can_create('Purchase Order')) {
 			frm.add_custom_button(__('Purchase Order'), () => {
 				return frappe.new_doc('Purchase Order', {company: frm.doc.company}, po => {
-					po.__manufacture_request = frm.doc.name;
+					// Supporting inputs only. This PO never fulfills the manufactured output row.
+					po.__procurement_source = { material_request: frm.doc.name };
 					if (!po.items?.length) frappe.model.add_child(po, 'Purchase Order Item', 'items');
 					for (const row of po.items) row.material_request = frm.doc.name;
 				});

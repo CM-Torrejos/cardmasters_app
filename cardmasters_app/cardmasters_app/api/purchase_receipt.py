@@ -120,10 +120,10 @@ def _map_receipt(source_name, target_doc=None, args=None, procurement_only=False
 
 
 @frappe.whitelist(methods=["POST"])
-def get_procurement_service_rows(sales_order, purchase_receipt):
+def get_procurement_service_rows(sales_order, purchase_receipt, selected_rows=None):
 	from cardmasters_app.cardmasters_app.services.procurement_items import procurement_service_rows
 
-	return procurement_service_rows(sales_order, purchase_receipt, "Purchase Receipt")
+	return procurement_service_rows(sales_order, purchase_receipt, "Purchase Receipt", selected_rows)
 
 
 def warn_matching_purchase_orders(doc, method=None):

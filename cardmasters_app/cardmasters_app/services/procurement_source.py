@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 
+INACTIVE_STATUSES = ("Closed", "Stopped", "On Hold")
 SOURCE_FIELDS = ("sales_order", "sales_order_item", "material_request", "material_request_item")
 
 
@@ -14,7 +15,7 @@ def check_document(doc, company, *, existing=False):
 	doc.check_permission("read")
 	if doc.company != company or doc.docstatus != 1:
 		frappe.throw(_("Select a submitted {0} from the same company.").format(_(doc.doctype)))
-	if not existing and doc.status in ("Closed", "Stopped", "On Hold"):
+	if not existing and doc.status in INACTIVE_STATUSES:
 		frappe.throw(_("{0} is {1} and unavailable for new procurement.").format(doc.name, _(doc.status)))
 
 

@@ -72,7 +72,7 @@ def apply_subcontracting_settings(doc, method=None):
 
 
 @frappe.whitelist()
-def get_procurement_service_rows(sales_order, purchase_order):
+def get_procurement_service_rows(sales_order, purchase_order, selected_rows=None):
 	from cardmasters_app.cardmasters_app.services.procurement_items import procurement_service_rows
 
-	return procurement_service_rows(sales_order, purchase_order, "Purchase Order")
+	return procurement_service_rows(sales_order, purchase_order, "Purchase Order", selected_rows)

@@ -413,10 +413,28 @@ var add_sourcing_buttons = function(frm) {
 
 	const group = __('Sourcing');
 	const company = frm.doc.company;
-	if (frappe.model.can_create('Purchase Order')) {
+	const choices = ['Purchase Order', 'Purchase Receipt'].filter(dt => frappe.model.can_create(dt));
+	if (choices.length) {
 		frm.add_custom_button(__('Procure'), () => {
-			frappe.new_doc('Purchase Order', { company });
+			const source = procurement_source(frm.doc);
+			const dialog = new frappe.ui.Dialog({
+				title: __('Procure'),
+				fields: choices.map(doctype => ({
+					fieldname: frappe.scrub(doctype), fieldtype: 'Button', label: __(doctype),
+					click() {
+						dialog.hide();
+						return frappe.new_doc(doctype, { company }, doc => {
+							doc.__procurement_source = source;
+							if (!doc.items?.length) frappe.model.add_child(doc, doctype + ' Item', 'items');
+							for (const row of doc.items) Object.assign(row, source);
+						});
+					}
+				}))
+			});
+			dialog.show();
 		}, group);
+	}
+	if (frappe.model.can_create('Purchase Order')) {
 		frm.add_custom_button(__('Subcontract'), () => {
 			frappe.new_doc('Purchase Order', { company, is_subcontracted: 1, custom_work_order: frm.doc.name });
 		}, group);
@@ -593,14 +611,23 @@ frappe.ui.form.on('Work Order Operation', {
 	},
 });
 
+function procurement_source(doc) {
+	// Match the explicit WO source used by get_work_order_source. An older WO
+	// with conflicting native references cannot safely supply a default.
+	const field = { 'Sales Order': 'sales_order', 'Material Request': 'material_request' }[doc.custom_document];
+	if (field) {
+		const name = doc.custom_document_id || doc[field];
+		return name ? { [field]: name } : {};
+	}
+	if (doc.custom_document || Boolean(doc.sales_order) === Boolean(doc.material_request)) return {};
+	return doc.sales_order ? { sales_order: doc.sales_order } : { material_request: doc.material_request };
+}
+
 async function render_work_order_procurement(frm) {
 	const wrapper = frm.fields_dict.custom_procurement_progress?.$wrapper;
 	if (!wrapper) return;
 	const request = frm.__procurement_request = (frm.__procurement_request || 0) + 1;
-	const sales_order = frm.doc.sales_order ||
-		(frm.doc.custom_document === 'Sales Order' && frm.doc.custom_document_id);
-	const material_request = frm.doc.material_request ||
-		(frm.doc.custom_document === 'Material Request' && frm.doc.custom_document_id);
+	const { sales_order, material_request } = procurement_source(frm.doc);
 	const { progress_message, progress_card_styles, render_procurement_dashboard } = cardmasters.procurement;
 	const has_source = sales_order || material_request;
 	wrapper.html(progress_message(__('Loading procurement…')));
@@ -615,7 +642,8 @@ async function render_work_order_procurement(frm) {
 	if (request !== frm.__procurement_request) return;
 	const overview = groups ? render_procurement_dashboard(Object.entries(groups), sales_order ? 'Sales Order' : 'Material Request')
 		: progress_message(has_source ? __('Procurement information unavailable.') : __('Link a Sales Order or Material Request to view procurement.'));
-	wrapper.html(progress_card_styles() + overview + cardmasters.procurement.render_subcontracting(subcontracting));
+	const scope = groups ? progress_message(__('Purchasing activity is shared across all work for {0}.', [frappe.utils.escape_html(sales_order || material_request)])) : '';
+	wrapper.html(progress_card_styles() + scope + overview + cardmasters.procurement.render_subcontracting(subcontracting));
 }
 
 frappe.ui.form.on('Work Order', {

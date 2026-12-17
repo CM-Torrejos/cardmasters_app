@@ -14,16 +14,63 @@
 	let WO_IN_PRODUCTION_STATUS = 'In Production';
 	let WO_IN_CLAIMING_STATUS = 'In Claiming';
 	
+	async function make_purchase_order(frm) {
+		const doc = frm.doc;
+		const base = 'cardmasters_app.cardmasters_app.services.procurement_items.';
+		const retail = await frappe.xcall(base + 'get_candidates', {
+			company: doc.company, source_type: 'Sales Order', source_name: doc.name
+		});
+		if (frm.doc !== doc) return;
+		const quantities = new Map(retail.map(row => [row.name, row.qty]));
+		const items = doc.items.map(row => ({
+			name: row.name, item_code: row.item_code, item_name: row.item_name, supplier: row.supplier,
+			particulars: strip_html(row.custom_particulars || ''), uom: row.uom, __checked: 1,
+			pending_qty: quantities.get(row.name) ??
+				(flt(row.stock_qty) - frm.cscript.get_ordered_qty(row, doc)) / (row.conversion_factor || 1)
+		})).filter(row => row.pending_qty > 0);
+		if (!items.length) return frappe.new_doc('Purchase Order', { company: doc.company });
+
+		const column = (fieldname, label, columns = 2, fieldtype = 'Data') =>
+			({ fieldname, label, fieldtype, columns, read_only: 1, in_list_view: 1 });
+		const dialog = new frappe.ui.Dialog({
+			title: __('Select Items'), size: 'extra-large',
+			fields: [
+				{ fieldname: 'against_default_supplier', fieldtype: 'Check', label: __('Against Default Supplier'),
+					onchange() {
+						const table = dialog.get_field('items_for_po');
+						table.df.data = items.filter(row => !dialog.get_value('against_default_supplier') || row.supplier);
+						table.refresh();
+					} },
+				{ fieldname: 'items_for_po', fieldtype: 'Table', label: __('Select Items'), data: items,
+					cannot_add_rows: true, cannot_delete_rows: true,
+					fields: [column('item_code', __('Item')), column('item_name', __('Item name')),
+						column('particulars', __('Particulars'), 3), column('pending_qty', __('Pending Qty'), 1, 'Float'),
+						column('uom', __('UOM'), 1), column('supplier', __('Supplier'), 1)] }
+			],
+			primary_action_label: __('Create Purchase Order'),
+			async primary_action(values) {
+				const selected = dialog.get_field('items_for_po').grid.get_selected_children();
+				if (!selected.length) return frappe.msgprint(__('Select at least one item.'));
+				const { message } = await frappe.call({ method: base + 'make_selected_order', freeze: true,
+					args: { source_name: doc.name, selected_rows: selected.map(row => row.name),
+						default_supplier: values.against_default_supplier } });
+				if (frm.doc !== doc || !message) return;
+				dialog.hide();
+				if (values.against_default_supplier) {
+					frappe.route_options = { sales_order: doc.name };
+					return frappe.set_route('List', 'Purchase Order');
+				}
+				frappe.model.sync(message);
+				return frappe.set_route('Form', message.doctype, message.name);
+			}
+		});
+		dialog.get_field('items_for_po').grid.only_sortable();
+		dialog.show();
+	}
+
 	frappe.ui.form.on('Sales Order', {
 		setup: function(frm) {
-			const standard_make_purchase_order = frm.cscript.make_purchase_order;
-			frm.cscript.make_purchase_order = function () {
-				const has_pending_items = frm.doc.items.some(item =>
-					flt(item.stock_qty) > this.get_ordered_qty(item, frm.doc)
-				);
-				if (has_pending_items) return standard_make_purchase_order.call(this);
-				return frappe.new_doc('Purchase Order', { company: frm.doc.company });
-			};
+			frm.cscript.make_purchase_order = () => make_purchase_order(frm);
 
 			// Desk caches forms; reset the reminder when navigating away or reopening.
 			frappe.router.on('change', () => {
