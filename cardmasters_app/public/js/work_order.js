@@ -244,6 +244,7 @@ frappe.ui.form.on('Work Order', {
                                 {
                                     label: __('Is Subcontracting Operation'),
                                     fieldname: 'is_subcontracting_operation',
+                                    read_only: 1,
                                     fieldtype: 'Check'
                                 },
                                 {

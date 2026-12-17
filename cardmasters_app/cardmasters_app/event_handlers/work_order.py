@@ -3,6 +3,8 @@ from frappe.model.workflow import apply_workflow  # get_transitions no longer us
 from frappe import _
 from frappe.utils import cint
 
+from cardmasters_app.cardmasters_app.services.subcontracting_progress import is_outsourcing
+
 from cardmasters_app.cardmasters_app.doctype.cardmasters_settings.cardmasters_settings import (
     sales_order_workflow_automation_disabled,
 )
@@ -29,7 +31,8 @@ def complete_operations_on_workflow_transition(doc, method=None):
         return
 
     for row in doc.get("operations") or []:
-        row.custom_progress = "Done"
+        if not is_outsourcing(row):
+            row.custom_progress = "Done"
 
 
 def start_production_from_operation_progress(doc, method=None):

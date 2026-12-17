@@ -22,7 +22,7 @@ class TestWorkflowOperationCompletion(TestCase):
         return doc
 
     @patch("frappe.db.get_single_value", side_effect=lambda dt, field: 1 if field == "auto_complete_operations_on_pending_consumption" else "Pending Consumption")
-    def test_entering_and_reentering_completes_every_operation(self, setting):
+    def test_entering_and_reentering_completes_ordinary_operations(self, setting):
         for previous_state in ("In Production", "Pending Claiming", "Not Started", "Draft"):
             with self.subTest(previous_state=previous_state):
                 doc = self.make_doc(previous_state=previous_state)
@@ -32,6 +32,16 @@ class TestWorkflowOperationCompletion(TestCase):
         setting.assert_any_call(
             "Cardmasters Settings", "auto_complete_operations_on_pending_consumption"
         )
+
+    @patch("frappe.get_cached_value", return_value=1)
+    @patch("frappe.db.get_single_value", side_effect=[1, "Pending Consumption"])
+    def test_handoff_keeps_outsourcing_receipt_driven(self, setting, operation):
+        doc = self.make_doc()
+        doc.operations[1].operation = "Outsourcing"
+        complete_operations_on_workflow_transition(doc)
+        self.assertEqual(doc.operations[0].custom_progress, "Done")
+        self.assertEqual(doc.operations[1].custom_progress, "In Progress")
+        self.assertEqual(doc.workflow_state, "Pending Consumption")
 
     @patch("frappe.db.get_single_value")
     def test_configured_state_controls_completion(self, setting):

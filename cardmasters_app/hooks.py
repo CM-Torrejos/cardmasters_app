@@ -87,6 +87,8 @@ override_doctype_class = {
     "Scheduled Job Type": "cardmasters_app.cardmasters_app.overrides.scheduled_job_type.CustomScheduledJobType",
     "Workspace": "cardmasters_app.cardmasters_app.overrides.workspace.CustomWorkspace",
     "Work Order": "cardmasters_app.cardmasters_app.overrides.work_order.CustomWorkOrder",
+    "Subcontracting Receipt": "cardmasters_app.cardmasters_app.overrides.subcontracting_receipt.CustomSubcontractingReceipt",
+    "Serial and Batch Bundle": "cardmasters_app.cardmasters_app.overrides.serial_and_batch_bundle.CustomSerialAndBatchBundle",
     "Stock Entry": "cardmasters_app.cardmasters_app.overrides.stock_entry.CustomStockEntry",
     "Payroll Entry": "cardmasters_app.cardmasters_app.overrides.payroll_entry.CustomPayrollEntry"
 }
@@ -126,11 +128,12 @@ doc_events = {
     "Subcontracting Order": {
         "before_validate": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
         "before_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
-        "on_update": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
-        "on_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
-        "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
-        "after_delete": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
-        "before_cancel": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
+        "before_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+        "on_change": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+        "before_cancel": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+            "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
+        ],
         "on_trash": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.unlink_order_from_batches",
         "validate": "cardmasters_app.cardmasters_app.event_handlers.subcontracting_order.validate_item_batches",
     },
@@ -144,13 +147,23 @@ doc_events = {
         "on_cancel": "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
     },
     "Purchase Order": {
-        "before_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        "before_submit": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+            "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        ],
         "on_submit": "cardmasters_app.cardmasters_app.services.procurement_balance.compare",
-        "before_cancel": "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        "before_cancel": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.lock_work_orders",
+            "cardmasters_app.cardmasters_app.services.procurement_balance.capture",
+        ],
         "on_cancel": "cardmasters_app.cardmasters_app.services.procurement_balance.compare",
+        "before_update_after_submit": "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
         "before_mapping": "cardmasters_app.cardmasters_app.services.procurement_items.apply_order_suggestions",
         "before_save": "cardmasters_app.cardmasters_app.services.procurement_balance.warn_draft",
-        "on_change": "cardmasters_app.cardmasters_app.services.procurement_balance.order_reopened",
+        "on_change": [
+            "cardmasters_app.cardmasters_app.services.subcontracting_progress.refresh_linked_progress",
+            "cardmasters_app.cardmasters_app.services.procurement_balance.order_reopened",
+        ],
         "before_validate": [
             "cardmasters_app.cardmasters_app.services.subcontracting_progress.validate_source_work_order",
             "cardmasters_app.cardmasters_app.event_handlers.purchase_order.apply_work_order_source",
