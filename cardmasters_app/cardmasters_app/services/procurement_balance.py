@@ -143,6 +143,16 @@ def warn_increases(before, after, current_order=None):
 		frappe.msgprint(message, title=_("Procurement exceeds demand"), indicator="orange")
 
 
+# Purchase Order / Purchase Receipt submission — "Deadlock Occurred"
+# MariaDB 1020 (frappe.QueryDeadlockError, "Record has changed since last read")
+# was reproduced with synchronized submissions, including ordinary raw materials.
+# ERPNext writes shared tabItem (update_last_purchase_rate) and tabBin records
+# even across different Sales Orders. NRM-01 simply shares one item across jobs.
+# Production frequency is unknown. Keep manual retry unless incidents justify
+# automation. A retry must restart the whole rolled-back submission from an
+# unchanged draft, including these balance checks. Never retry just the SQL
+# statement or disable snapshot protection. Before automating a single retry,
+# verify rollback, draft version, permissions and any external side effects.
 def capture(doc, method=None):
 	"""Read before submission/cancellation. Draft rows have no effect on posted balances."""
 	doc.flags.procurement_before = load_balances(retail_keys(doc.items))
