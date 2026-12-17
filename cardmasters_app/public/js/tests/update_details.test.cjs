@@ -195,3 +195,75 @@ test('an image-only Quotation particular survives the item template lookup', () 
     context.locals = { items: { row: { item_code: 'A', custom_particulars: '<p><img src="/files/proof.png"></p>' } } };
     itemEvents.item_code({}, 'items', 'row');
 });
+
+test('Delegate starts a Manufacture request for the immediate producing branch', () => {
+	let open;
+	const context = load('work_order.js', {
+		ui: { form: { on() {} } }, model: { can_create: dt => dt === 'Material Request' },
+		new_doc(dt, defaults) { open = { dt, ...defaults }; }
+	});
+	context.add_sourcing_buttons({
+		doc: { name: 'WO-2', company: 'C', custom_for_branch: 'Cebu', custom_production_branch: 'Makati' },
+		is_new: () => false,
+		add_custom_button(label, click) { if (label === 'Delegate') click(); }
+	});
+	assert.deepEqual(open, { dt: 'Material Request', company: 'C', work_order: 'WO-2',
+		material_request_type: 'Manufacture', custom_for_branch: 'Makati' });
+});
+
+test('only empty delegated rows default the configured generic item', () => {
+	const changes = [];
+	const context = load('material_request.js', {
+		ui: { form: { on() {} } }, boot: { cardmasters_settings: { delegated_finished_good_item: 'DFG' } },
+		model: { set_value(...args) { changes.push(args); } }
+	});
+	const doc = { material_request_type: 'Manufacture' };
+	const row = { doctype: 'Material Request Item', name: 'A' };
+	context.default_delegated_item({ doc }, row);
+	doc.work_order = 'WO';
+	context.default_delegated_item({ doc }, row);
+	context.default_delegated_item({ doc }, { ...row, item_code: 'Existing' });
+	doc.material_request_type = 'Purchase';
+	context.default_delegated_item({ doc }, row);
+	assert.deepEqual(changes, [['Material Request Item', 'A', 'item_code', 'DFG']]);
+});
+
+test('draft Work Order never takes particulars from the first of two generic rows', async () => {
+	const items = ['Blue', 'Red'].map((custom_particulars, i) => ({
+		name: 'ROW-' + i, item_code: 'ITEM-1', custom_particulars
+	}));
+	const context = load('work_order.js', {
+		ui: { form: { on() {} } }, db: { get_doc: async () => ({ items }) }, msgprint() {}
+	});
+	const frm = workOrderForm();
+	for (const id of [null, 'STALE']) {
+		frm.doc.material_request_item = id;
+		await context.pull_material_request_details(frm);
+		assert.deepEqual(frm.changes, []);
+	}
+	frm.doc.material_request_item = 'ROW-1';
+	await context.pull_material_request_details(frm);
+	assert.equal(frm.doc.custom_particulars, 'Red');
+});
+
+test('repeated MR item codes show particulars and select the exact child row', async () => {
+	let dialog, picked;
+	const context = load('material_request.js', {
+		ui: { form: { on() {} }, Dialog: class {
+			constructor(options) { dialog = options; }
+			show() {}
+			hide() {}
+		} },
+		utils: { escape_html: String }
+	});
+	context.flt = value => Number(value || 0);
+	context.strip_html = String;
+	context.open_work_order_from_material_request_row = (frm, row) => { picked = row; };
+	const items = ['Blue', 'Red'].map((custom_particulars, idx) => ({
+		idx: idx + 1, name: 'MR-' + idx, item_code: 'DFG', qty: 10, custom_particulars
+	}));
+	await context.make_work_order_from_material_request({ doc: { items } });
+	assert.match(dialog.fields[0].options[1].label, /Red/);
+	await dialog.primary_action({ material_request_item: dialog.fields[0].options[1].value });
+	assert.equal(picked, items[1]);
+});

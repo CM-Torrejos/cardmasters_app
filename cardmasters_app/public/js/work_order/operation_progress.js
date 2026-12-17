@@ -26,7 +26,7 @@ function render_submitted_operation_progress(frm, row) {
 	column.children('.cardmasters-operation-progress').remove();
 	const df = column.df;
 	if (
-		frm.doc.docstatus !== 1 || frm.read_only || Number(row.doc.is_subcontracting_operation) ||
+		frm.doc.docstatus !== 1 || frm.read_only || Number(row.doc.is_subcontracting_operation) || Number(row.doc.is_delegation_operation) ||
 		row.grid.is_editable() || df.fieldtype !== 'Select' || !Number(df.allow_on_submit) ||
 		frappe.perm.get_field_display_status(df, row.doc, frm.perm) !== 'Write'
 	) {

@@ -242,14 +242,14 @@ def _operation_history(previous, rows):
             continue
         old = previous[row.name]
         current = row.get_valid_dict()
-        for field in (*EDITABLE_OPERATION_FIELDS, "is_subcontracting_operation"):
+        for field in (*EDITABLE_OPERATION_FIELDS, "is_subcontracting_operation", "is_delegation_operation"):
             value = current.get(field)
             if (old.get(field) or "") == (value or ""):
                 continue
             label = _("{0} in operation row {1} ({2})").format(
                 _(row.meta.get_label(field)), row.idx, operation
             )
-            if field == "is_subcontracting_operation":
+            if field in ("is_subcontracting_operation", "is_delegation_operation"):
                 value = _("Yes") if value else _("No")
             changes.append(_field_change(label, value))
     return changes

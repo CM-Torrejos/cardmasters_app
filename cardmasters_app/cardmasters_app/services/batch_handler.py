@@ -205,7 +205,7 @@ def _has_field(doctype: str, fieldname: str) -> bool:
 	return bool(frappe.get_meta(doctype).has_field(fieldname))
 
 
-def get_batch_source_warehouse(batch_no, required_qty, company=None):
+def get_batch_source_warehouse(batch_no, required_qty, company=None, allowed_warehouses=None):
 	"""Choose the largest positive batch holding, preferring one that covers the row quantity."""
 	if not batch_no:
 		return None
@@ -215,6 +215,7 @@ def get_batch_source_warehouse(batch_no, required_qty, company=None):
 	holdings = [
 		row for row in (get_batch_qty(batch_no=batch_no) or [])
 		if row.get("warehouse")
+		and (allowed_warehouses is None or row.get("warehouse") in allowed_warehouses)
 		and (row.get("qty") or 0) > 0
 		and (
 			not company

@@ -189,6 +189,7 @@ frappe.ui.form.on('Work Order', {
                                 operation_row_name: row.name,
                                 operation: row.operation,
                                 is_subcontracting_operation: row.is_subcontracting_operation,
+                                is_delegation_operation: row.is_delegation_operation,
                                 workstation_type: row.workstation_type,
                                 workstation: row.workstation,
                                 sequence_id: row.sequence_id,
@@ -223,14 +224,16 @@ frappe.ui.form.on('Work Order', {
                                         if (!operation) {
                                             set_workstation(null);
                                             row.is_subcontracting_operation = 0;
+                                            row.is_delegation_operation = 0;
                                             this.grid_row?.refresh_field('is_subcontracting_operation');
+                                            this.grid_row?.refresh_field('is_delegation_operation');
                                             return;
                                         }
 
                                         const r = await frappe.db.get_value(
                                             'Operation',
                                             operation,
-                                            ['workstation', 'is_subcontracting_operation']
+                                            ['workstation', 'is_subcontracting_operation', 'is_delegation_operation']
                                         );
 
                                         // Ignore a stale response if the user changed the operation again.
@@ -238,12 +241,20 @@ frappe.ui.form.on('Work Order', {
 
                                         set_workstation(r.message?.workstation);
                                         row.is_subcontracting_operation = cint(r.message?.is_subcontracting_operation);
+                                        row.is_delegation_operation = cint(r.message?.is_delegation_operation);
                                         this.grid_row?.refresh_field('is_subcontracting_operation');
+                                        this.grid_row?.refresh_field('is_delegation_operation');
                                     }
                                 },
                                 {
                                     label: __('Is Subcontracting Operation'),
                                     fieldname: 'is_subcontracting_operation',
+                                    read_only: 1,
+                                    fieldtype: 'Check'
+                                },
+                                {
+                                    label: __('Is Delegation Operation'),
+                                    fieldname: 'is_delegation_operation',
                                     read_only: 1,
                                     fieldtype: 'Check'
                                 },
@@ -443,7 +454,10 @@ var add_sourcing_buttons = function(frm) {
 
 	if (frappe.model.can_create('Material Request')) {
 		frm.add_custom_button(__('Delegate'), () => {
-			frappe.new_doc('Material Request', { company, work_order: frm.doc.name });
+			frappe.new_doc('Material Request', {
+				company, work_order: frm.doc.name, material_request_type: 'Manufacture',
+				custom_for_branch: frm.doc.custom_production_branch
+			});
 		}, group);
 	}
 };
@@ -575,9 +589,10 @@ var pull_material_request_details = async function (frm) {
             mr_item_row = mr_doc.items.find(row => row.name === frm.doc.material_request_item);
         }
 
-        // Fallback Match: By production_item (item_code)
-        if (!mr_item_row && frm.doc.production_item) {
-            mr_item_row = mr_doc.items.find(row => row.item_code === frm.doc.production_item);
+        // A repeated generic code cannot identify which component is requested.
+        if (!frm.doc.material_request_item && frm.doc.production_item) {
+            const matches = mr_doc.items.filter(row => row.item_code === frm.doc.production_item);
+            if (matches.length === 1) mr_item_row = matches[0];
         }
 
         // 4. Map value if found
@@ -605,9 +620,12 @@ frappe.ui.form.on('Work Order Operation', {
 	async operation(frm, cdt, cdn) {
 		const row = frappe.get_doc(cdt, cdn);
 		const operation = row.operation;
-		const result = operation && await frappe.db.get_value('Operation', operation, 'is_subcontracting_operation');
+		const result = operation && await frappe.db.get_value('Operation', operation, ['is_subcontracting_operation', 'is_delegation_operation']);
 		if (row.operation === operation) {
-			return frappe.model.set_value(cdt, cdn, 'is_subcontracting_operation', cint(result?.message?.is_subcontracting_operation));
+			return frappe.model.set_value(cdt, cdn, {
+				is_subcontracting_operation: cint(result?.message?.is_subcontracting_operation),
+				is_delegation_operation: cint(result?.message?.is_delegation_operation)
+			});
 		}
 	},
 });

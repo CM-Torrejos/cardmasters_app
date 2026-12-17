@@ -56,7 +56,7 @@ class TestMakeBatchedMaterialTransfer(TestCase):
 
 		get_mapped_doc.side_effect = map_document
 
-		def get_cached_value(doctype, name, fieldname):
+		def get_cached_value(doctype, name, fieldname, **kwargs):
 			if (doctype, name, fieldname) == ("Item", "BATCHED-FG", "has_batch_no"):
 				return 1
 			return None

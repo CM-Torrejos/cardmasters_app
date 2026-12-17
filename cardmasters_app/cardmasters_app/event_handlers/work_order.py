@@ -4,6 +4,7 @@ from frappe import _
 from frappe.utils import cint
 
 from cardmasters_app.cardmasters_app.services.subcontracting_progress import is_outsourcing
+from cardmasters_app.cardmasters_app.services.delegation_progress import is_delegation
 
 from cardmasters_app.cardmasters_app.doctype.cardmasters_settings.cardmasters_settings import (
     sales_order_workflow_automation_disabled,
@@ -31,7 +32,7 @@ def complete_operations_on_workflow_transition(doc, method=None):
         return
 
     for row in doc.get("operations") or []:
-        if not is_outsourcing(row):
+        if not (is_outsourcing(row) or is_delegation(row)):
             row.custom_progress = "Done"
 
 

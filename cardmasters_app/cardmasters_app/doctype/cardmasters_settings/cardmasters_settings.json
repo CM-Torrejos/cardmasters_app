@@ -28,6 +28,7 @@
   "subcontracting_section",
   "subcontracted_service_items",
   "subcontracted_finished_good_item",
+  "delegated_finished_good_item",
   "starter_bom_section",
   "default_bom_company",
   "job_cards_section",
@@ -72,7 +73,7 @@
   {
    "fieldname": "subcontracting_section",
    "fieldtype": "Section Break",
-   "label": "Subcontracting"
+   "label": "Subcontracting and Delegation"
   },
   {
    "fieldname": "subcontracted_service_items",
@@ -87,13 +88,20 @@
    "options": "Item"
   },
   {
+   "fieldname": "delegated_finished_good_item",
+   "fieldtype": "Link",
+   "label": "Delegated Finished Good Item",
+   "description": "Use one dedicated batched stock item with a default BOM for interbranch production.",
+   "options": "Item"
+  },
+  {
    "fieldname": "work_order_operation_progress_section",
    "fieldtype": "Section Break",
    "label": "Work Order Operation Progress"
   },
   {
    "default": "0",
-   "description": "Set every operation's Progress to Done when a Work Order enters the selected workflow state. Enabling this does not update Work Orders already in that state.",
+   "description": "Set ordinary operations' Progress to Done when a Work Order enters the selected workflow state. Enabling this does not update Work Orders already in that state.",
    "fieldname": "auto_complete_operations_on_pending_consumption",
    "fieldtype": "Check",
    "label": "Automatically Complete Operations"
@@ -449,7 +457,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-12 11:25:00",
+ "modified": "2026-12-17 09:00:00",
  "modified_by": "Administrator",
  "module": "Cardmasters App",
  "name": "Cardmasters Settings",
