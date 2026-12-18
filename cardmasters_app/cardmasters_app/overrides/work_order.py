@@ -12,8 +12,8 @@ class CustomWorkOrder(WorkOrder):
     def set_work_order_operations(self):
         super().set_work_order_operations()
         for row in self.operations:
-            row.is_subcontracting_operation = frappe.get_cached_value(
-                "Operation", row.operation, "is_subcontracting_operation"
+            row.is_subcontracting_operation, row.is_delegation_operation = frappe.get_cached_value(
+                "Operation", row.operation, ["is_subcontracting_operation", "is_delegation_operation"]
             )
 
     def create_job_card(self):

@@ -61,15 +61,14 @@ def get_material_request_item_work_order_defaults(material_request, material_req
     default_wip_warehouse = frappe.db.get_single_value(
         "Manufacturing Settings", "default_wip_warehouse"
     )
-    bom_no = frappe.db.get_value(
-        "BOM",
-        {
-            "item": row.item_code,
-            "is_default": 1,
-            "docstatus": 1,
-        },
-        "name",
-    )
+    bom_filters = {"item": row.item_code, "is_default": 1, "docstatus": 1}
+    fg_warehouse = row.warehouse
+    if mr.material_request_type == "Manufacture" and mr.work_order:
+        bom_filters.update(company=mr.company, is_active=1)
+        branch = frappe.get_cached_doc("Branch", mr.custom_production_branch)
+        default_wip_warehouse = branch.custom_workinprogress_warehouse or default_wip_warehouse
+        fg_warehouse = branch.custom_target_warehouse or branch.custom_source_warehouse
+    bom_no = frappe.db.get_value("BOM", bom_filters, "name")
     sales_order_customer = None
     if row.get("sales_order"):
         sales_order_customer = frappe.db.get_value("Sales Order", row.sales_order, "customer")
@@ -90,7 +89,7 @@ def get_material_request_item_work_order_defaults(material_request, material_req
         "item_code": row.item_code,
         "item_name": row.item_name,
         "qty": row.stock_qty - row.ordered_qty,
-        "fg_warehouse": row.warehouse,
+        "fg_warehouse": fg_warehouse,
         "wip_warehouse": default_wip_warehouse,
         "description": row.description,
         "stock_uom": row.stock_uom,

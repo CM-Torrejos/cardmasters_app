@@ -12,8 +12,8 @@ frappe.provide("cardmasters.procurement");
 	}
 
 	function procurement_history({ purchase_orders, purchase_receipts }) {
-		const no_order = purchase_orders === null ? __('Purchase Orders unavailable') : __('No Purchase Order linked');
-		const no_receipt = purchase_receipts === null ? __('Purchase Receipts unavailable') : __('No Purchase Receipt linked');
+		const no_order = purchase_orders === null ? __('Redacted') : __('No Purchase Order linked');
+		const no_receipt = purchase_receipts === null ? __('Redacted') : __('No Purchase Receipt linked');
 		const order_rows = (purchase_orders || []).map(order => {
 			const receipts = order.receipts.length ? order.receipts : [null];
 			return receipts.map((receipt, index) => `<tr>
@@ -25,7 +25,7 @@ frappe.provide("cardmasters.procurement");
 			</tr>`).join('');
 		}).join('');
 		const receipt_rows = (purchase_receipts || []).map(receipt => `<tr>
-			<td>${progress_message(receipt.is_direct ? __('Direct receipt') : __('Purchase Order unavailable'))}</td>
+			<td>${progress_message(receipt.is_direct ? __('Direct receipt') : __('Redacted'))}</td>
 			<td></td>
 			<td>${render_procurement_document(receipt, 'purchase-receipt', receipt.posting_date, __('Receipt date {0}'))}</td>
 			<td class="text-right">${procurement_quantity(receipt)}</td>
@@ -40,6 +40,7 @@ frappe.provide("cardmasters.procurement");
 	}
 
 	function render_procurement_dashboard(groups, source_type = 'Sales Order') {
+		if (!frappe.model.can_read('Purchase Order') && !frappe.model.can_read('Purchase Receipt')) return '';
 		if (!groups.length) return progress_message(__('No procurement items or linked purchasing documents visible.'));
 		const sum = (docs, field) => docs.filter(d => d.docstatus === 1)
 			.reduce((total, d) => total + Number(d[field] || 0), 0);
@@ -56,9 +57,9 @@ frappe.provide("cardmasters.procurement");
 			else if (received < 0) status = __('Net returns');
 			else if (receipts.some(d => d.docstatus === 1)) status = __('Net received is zero');
 			else if (orders.some(d => d.docstatus === 1)) status = __('No open PO quantity');
-			else if (!group.purchase_orders || !group.purchase_receipts) status = __('Limited visibility');
+			if (!group.purchase_orders || !group.purchase_receipts) status = '';
 			const quantity = value => escape_progress_value(format_number(value)) + ' ' + escape_progress_value(group.stock_uom);
-			const metric = (label, value, visible) => `<div><dt>${label}</dt><dd>${visible ? quantity(value) : __('Unavailable')}</dd></div>`;
+			const metric = (label, value, visible) => `<div><dt>${label}</dt><dd>${visible ? quantity(value) : __('Redacted')}</dd></div>`;
 			const source_label = source ? __('item {0}', [source.idx]) : __('Linked to {0}', [__(source_type)]);
 			const particulars = strip_html(source?.custom_particulars || '').trim();
 			const compact = Array.from(particulars.replace(/\s+/g, ' '));
@@ -81,15 +82,17 @@ frappe.provide("cardmasters.procurement");
 				</dl></div>${history}</article>`;
 		}).join('');
 		return render_progress_section(__('Procurement overview'),
-			`<p class="text-muted small">${__('Quantities are in stock units. Received includes direct receipts and returns.')}</p>` + cards);
+			`<p class="text-muted small">${__('Received shows accepted stock units less supplier returns, including direct purchases. Current stock may differ.')}</p>` + cards);
 	}
 
 	function load_subcontracting(source_type, source_name) {
+		if (!frappe.model.can_read('Purchase Order')) return null;
 		return frappe.xcall('cardmasters_app.cardmasters_app.api.subcontracting.get_procurement',
 			{ source_type, source_name }).catch(() => null);
 	}
 
 	function render_subcontracting(orders) {
+		if (orders == null) return '';
 		function item_quantities(items) {
 			return (items || []).map(row =>
 				`<div>${escape_progress_value(row.item_code)} · ${procurement_quantity(row)}</div>`).join('');
@@ -130,14 +133,12 @@ frappe.provide("cardmasters.procurement");
 				</div>`;
 			}).join('');
 			return `<article class="proc-entry"><header class="proc-document">
-				<div><strong>${escape_progress_value(po.supplier)}</strong>
+				<div><strong>${escape_progress_value(po.supplier || __('Redacted'))}</strong>
 				<div>${render_procurement_document(po, 'purchase-order', po.schedule_date, __('Due {0}'))}</div></div>
 				<div class="small">${work_orders.map(work_order_details).join('') || progress_message(__('No linked Work Order visible'))}</div>
 				</header>${rows}</article>`;
 		}).join('');
-		return render_progress_section(__('Subcontracted Purchase Orders'), cards || progress_message(
-			orders ? __('No subcontracted Purchase Orders visible.') : __('Subcontracting information unavailable.')
-		), true);
+		return render_progress_section(__('Subcontracted Purchase Orders'), cards || progress_message(__('No subcontracted Purchase Orders visible.')), true);
 	}
 
 	function render_procurement_document(doc, route, date, date_label) {

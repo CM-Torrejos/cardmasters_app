@@ -201,12 +201,7 @@ def update_work_order_operations(doc, operations):
             frappe.throw(_("Operation Time must be greater than 0 in row {0}.").format(index))
 
         row = existing_rows.get(values.operation_row_name) or doc.append("operations", {})
-        if "is_subcontracting_operation" in values:
-            row.is_subcontracting_operation = values.is_subcontracting_operation
-        elif row.operation != values.operation:
-            row.is_subcontracting_operation = frappe.get_cached_value(
-                "Operation", values.operation, "is_subcontracting_operation"
-            )
+        # Work Order validation derives receipt-driven progress and flags from the Operation.
         for fieldname in EDITABLE_OPERATION_FIELDS:
             row.set(fieldname, values.get(fieldname))
         row.batch_size = flt(row.batch_size) or 1
@@ -247,14 +242,14 @@ def _operation_history(previous, rows):
             continue
         old = previous[row.name]
         current = row.get_valid_dict()
-        for field in (*EDITABLE_OPERATION_FIELDS, "is_subcontracting_operation"):
+        for field in (*EDITABLE_OPERATION_FIELDS, "is_subcontracting_operation", "is_delegation_operation"):
             value = current.get(field)
             if (old.get(field) or "") == (value or ""):
                 continue
             label = _("{0} in operation row {1} ({2})").format(
                 _(row.meta.get_label(field)), row.idx, operation
             )
-            if field == "is_subcontracting_operation":
+            if field in ("is_subcontracting_operation", "is_delegation_operation"):
                 value = _("Yes") if value else _("No")
             changes.append(_field_change(label, value))
     return changes

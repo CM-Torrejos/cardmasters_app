@@ -1,12 +1,31 @@
+function default_delegated_item(frm, row) {
+	if (frm.doc.material_request_type !== 'Manufacture' || !frm.doc.work_order || !row || row.item_code) return;
+	const code = frappe.boot.cardmasters_settings?.delegated_finished_good_item;
+	if (code) return frappe.model.set_value(row.doctype, row.name, 'item_code', code);
+}
+
+frappe.ui.form.on('Material Request Item', {
+	items_add(frm, cdt, cdn) {
+		return default_delegated_item(frm, frappe.get_doc(cdt, cdn));
+	}
+});
+
 frappe.ui.form.on('Material Request', {
+	onload_post_render(frm) {
+		if (frm.is_new()) return default_delegated_item(frm, frm.doc.items?.[0]);
+	},
 	refresh(frm) {
 		set_material_request_workflow_pill(frm);
+		if (frm.doc.material_request_type === 'Manufacture' && frm.doc.work_order) {
+			frm.set_intro(__('Use Batch Stock Entry or Get Items From → Production Material Request for original deliveries. Use an unlinked transfer for repeat trips.'), 'blue');
+		}
 		render_material_request_procurement(frm);
 		if (frm.doc.docstatus === 1 && frm.doc.material_request_type === 'Manufacture'
 			&& frm.doc.status !== 'Stopped' && frappe.model.can_create('Purchase Order')) {
 			frm.add_custom_button(__('Purchase Order'), () => {
 				return frappe.new_doc('Purchase Order', {company: frm.doc.company}, po => {
-					po.__manufacture_request = frm.doc.name;
+					// Supporting inputs only. This PO never fulfills the manufactured output row.
+					po.__procurement_source = { material_request: frm.doc.name };
 					if (!po.items?.length) frappe.model.add_child(po, 'Purchase Order Item', 'items');
 					for (const row of po.items) row.material_request = frm.doc.name;
 				});
@@ -290,7 +309,9 @@ async function make_work_order_from_material_request(frm) {
 
 	const row_options = rows.map(row => {
 		const qty = flt(row.stock_qty || row.qty) - flt(row.ordered_qty);
-		return `${row.idx}. ${row.item_code} (${qty})`;
+		const detail = strip_html(row.custom_particulars || '').replace(/\s+/g, ' ').trim();
+		const label = `${row.idx}. ${row.item_code} (${qty})${detail ? ' — ' + detail : ''}`;
+		return { value: row.name, label: frappe.utils.escape_html(label) };
 	});
 
 	const dialog = new frappe.ui.Dialog({
@@ -300,15 +321,15 @@ async function make_work_order_from_material_request(frm) {
 				fieldname: 'material_request_item',
 				fieldtype: 'Select',
 				label: __('Material Request Item'),
-				options: row_options.join('\n'),
+				options: row_options,
 				reqd: 1
 			}
 		],
 		primary_action_label: __('Create Work Order'),
 		async primary_action(values) {
 			dialog.hide();
-			const selected_index = row_options.indexOf(values.material_request_item);
-			await open_work_order_from_material_request_row(frm, rows[selected_index]);
+			const selected = rows.find(row => row.name === values.material_request_item);
+			if (selected) await open_work_order_from_material_request_row(frm, selected);
 		}
 	});
 
@@ -336,6 +357,10 @@ async function open_work_order_from_material_request_row(frm, row) {
 	}
 
 	set_work_order_value(work_order, 'company', defaults.company);
+	if (frm.doc.work_order) {
+		set_work_order_value(work_order, 'custom_for_branch', frm.doc.custom_for_branch);
+		set_work_order_value(work_order, 'custom_production_branch', frm.doc.custom_production_branch);
+	}
 	set_work_order_value(work_order, 'production_item', defaults.item_code);
 	set_work_order_value(work_order, 'item_name', defaults.item_name);
 	set_work_order_value(work_order, 'qty', defaults.qty);
@@ -404,5 +429,5 @@ async function render_material_request_procurement(frm) {
 		{material_request: frm.doc.name}).catch(() => null);
 	if (token !== frm.__procurement_request) return;
 	wrapper.html(groups ? progress_card_styles() + render_procurement_dashboard(Object.entries(groups), 'Material Request')
-		: progress_message(__('Procurement information unavailable.')));
+		: '');
 }

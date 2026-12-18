@@ -10,21 +10,17 @@ frappe.ui.form.on('Stock Entry', {
   },
 
   refresh: function(frm) {
-        // We check if the doc is new so we don't overwrite existing saved data unintentionally
-        if (frm.is_new()) {
-            toggle_batched_field(frm);
-        }
-
         add_source_actions(frm);
         add_repack_actions(frm);
+        if (frm.is_new()) return toggle_batched_field(frm);
   },
 
   purpose: add_source_actions,
 
-  stock_entry_type: function(frm) {
-        toggle_batched_field(frm);
-    }
-  
+  stock_entry_type: toggle_batched_field,
+  work_order(frm) {
+    if (frm.doc.stock_entry_type === 'Manufacture') return toggle_batched_field(frm);
+  }
 });
 
 function add_repack_actions(frm) {
@@ -131,22 +127,23 @@ function with_doctype(doctype) {
     });
 }
 
-function toggle_batched_field(frm) {
-    if (frm.doc.stock_entry_type === 'Manufacture' && frm.doc.work_order) {
-        frappe.db.get_value('Work Order', frm.doc.work_order, 'sales_order')
-            .then(r => {
-                let so = r.message ? r.message.sales_order : null;
-                if (so) {
-                    frm.set_value('custom_batched', 1);
-                } else {
-                    frm.set_value('custom_batched', 0);
-                }
-            });
-    } else if (frm.doc.stock_entry_type === 'Repack') {
-        return;
-    } else {
-        frm.set_value('custom_batched', 0);
+async function toggle_batched_field(frm) {
+    const doc = frm.doc;
+    const { stock_entry_type, work_order } = doc;
+    if (stock_entry_type === 'Repack') return;
+
+    if (stock_entry_type !== 'Manufacture' || !work_order) {
+        return frm.set_value('custom_batched', 0);
     }
+
+    // Internal production can have a Work Order batch without a Sales Order.
+    const { message } = await frappe.db.get_value(
+        'Work Order', work_order, ['sales_order', 'custom_batch', 'custom_production_type']
+    );
+    if (frm.doc !== doc || doc.work_order !== work_order || doc.stock_entry_type !== stock_entry_type) return;
+    const batched = message?.custom_production_type !== 'Make to Stock'
+        && (message?.custom_batch || message?.sales_order);
+    return frm.set_value('custom_batched', batched ? 1 : 0);
 }
 
 function add_source_actions(frm) {

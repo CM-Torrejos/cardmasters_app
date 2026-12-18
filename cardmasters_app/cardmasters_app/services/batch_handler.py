@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils import nowdate
 
+from .procurement_source import ProcurementSources, is_retail
+
 # ---------------------------------------------------------------------------
 # CONSTANTS
 # ---------------------------------------------------------------------------
@@ -9,7 +11,7 @@ from frappe.utils import nowdate
 BATCH_NAME_MAX_LEN = 100
 IDENTITY_SOURCE_SYSTEM = "system_generated"
 IDENTITY_SOURCE_LEGACY = "legacy_unresolved"
-BATCH_ASSIGNMENT_STOCK_ENTRY_TYPES = {"Manufacture", "Repack", "Material Transfer for Manufacture"}
+RECEIVED_DATE_STOCK_ENTRY_TYPES = {"Manufacture", "Repack", "Material Transfer for Manufacture"}
 
 
 # ---------------------------------------------------------------------------
@@ -41,66 +43,70 @@ def _build_new_batch_name(so_name: str, soi_docname: str) -> str:
 	return name
 
 
-def procurement_batch(order, detail, item_code, create=False):
-	if not frappe.get_cached_value("Item", item_code, "has_batch_no"):
-		frappe.throw(_("Enable batch tracking on Procurement Service Item {0}.").format(item_code))
+def procurement_batch(source, *, create=False):
+	"""Use the resolved SO or independent Purchase MR line as the batch identity."""
+	if not frappe.get_cached_value("Item", source.item_code, "has_batch_no"):
+		frappe.throw(_("Enable batch tracking on Procurement Service Item {0}.").format(source.item_code))
 
-	line = frappe.db.get_value(
-		"Sales Order Item", {"parent": order, "name": detail, "docstatus": 1},
-		"item_code", for_update=create,
-	)
-	if line != item_code:
-		frappe.throw(_("Item {0} must match its submitted Sales Order line.").format(item_code))
-
-	batch_id = _build_new_batch_name(order, detail)
+	batch_id = _build_new_batch_name(source.parent, source.name)
+	if create:
+		# Serialize competing first receipts of the same source line.
+		code = frappe.db.get_value(
+			source.doctype, {"parent": source.parent, "name": source.name, "docstatus": 1},
+			"item_code", for_update=True,
+		)
+		if code != source.item_code:
+			frappe.throw(_("The procurement source changed. Reload the document."))
 	item = frappe.db.get_value("Batch", batch_id, "item", for_update=create)
-	if item == item_code:
+	if item == source.item_code:
 		return batch_id
 	if item or not create:
-		frappe.throw(_("Expected batch {0} for item {1}.").format(batch_id, item_code))
+		frappe.throw(_("Expected batch {0} for item {1}.").format(batch_id, source.item_code))
 
-	frappe.get_doc({
-		"doctype": "Batch", "batch_id": batch_id, "item": item_code,
-		"custom_sales_order": order, "custom_sales_order_item": detail,
+	values = {
+		"doctype": "Batch", "batch_id": batch_id, "item": source.item_code,
 		"custom_identity_source": IDENTITY_SOURCE_SYSTEM,
-	}).insert(ignore_permissions=True)
+	}
+	if source.doctype == "Sales Order Item":
+		values.update(custom_sales_order=source.parent, custom_sales_order_item=source.name)
+	frappe.get_doc(values).insert(ignore_permissions=True)
 	return batch_id
 
 
-def _map_procurement_receipt_order_line(row):
-	if not (row.purchase_order and row.purchase_order_item):
-		frappe.throw(_("Row {0} requires both a Purchase Order and a Purchase Order Item.").format(row.idx))
-	source = frappe.db.get_value(
-		"Purchase Order Item",
-		{"parent": row.purchase_order, "name": row.purchase_order_item, "docstatus": 1, "item_code": row.item_code},
-		["sales_order", "sales_order_item"], as_dict=True,
+def _original_receipt_batch(original, row):
+	# Reversals must still work after closure or a change to the original demand.
+	bundle = (
+		original.rejected_serial_and_batch_bundle
+		if row.return_qty_from_rejected_warehouse
+		else original.serial_and_batch_bundle
 	)
-	if not source or not (source.sales_order and source.sales_order_item):
-		frappe.throw(
-			_("Row {0} requires a matching submitted Purchase Order line linked to a Sales Order and Sales Order Item.")
-			.format(row.idx)
-		)
-	row.sales_order = source.sales_order
-	row.sales_order_item = source.sales_order_item
+	if bundle:
+		batches = set(frappe.get_all("Serial and Batch Entry", filters={"parent": bundle}, pluck="batch_no"))
+		if len(batches) == 1 and all(batches):
+			return batches.pop()
+	elif original.batch_no:
+		return original.batch_no
+	frappe.throw(_("Row {0}: Cannot identify the original receipt batch.").format(row.idx))
 
 
 def assign_procurement_batches(doc, method=None):
-	if doc.is_return:
-		return
 	receipt = doc.doctype == "Purchase Receipt"
+	if doc.is_return and not receipt:
+		return
+	sources = ProcurementSources(doc.company)
 	for row in doc.items:
-		if not row.item_code or not frappe.get_cached_value("Item", row.item_code, "custom_procurement_service_item"):
-			continue
-		if receipt and (row.purchase_order or row.purchase_order_item):
-			_map_procurement_receipt_order_line(row)
-		order = row.sales_order if receipt else row.against_sales_order
-		detail = row.sales_order_item if receipt else row.so_detail
-		if not (order or detail):
-			continue
-		batch_id = procurement_batch(order, detail, row.item_code, create=receipt)
+		retail = is_retail(row.item_code)
 		if receipt:
+			source = sources.receipt(doc, row, retail=retail)
+			if not retail:
+				continue
+			batch_id = _original_receipt_batch(source, row) if doc.is_return else procurement_batch(source, create=True)
 			_validate_receipt_batch_allocation(row, batch_id)
 		else:
+			if not retail:
+				continue
+			source = sources.delivery(row)
+			batch_id = procurement_batch(source)
 			if row.batch_no and row.batch_no != batch_id:
 				frappe.throw(_("Row {0} requires batch {1}.").format(row.idx, batch_id))
 			if row.serial_and_batch_bundle:
@@ -199,7 +205,7 @@ def _has_field(doctype: str, fieldname: str) -> bool:
 	return bool(frappe.get_meta(doctype).has_field(fieldname))
 
 
-def get_batch_source_warehouse(batch_no, required_qty, company=None):
+def get_batch_source_warehouse(batch_no, required_qty, company=None, allowed_warehouses=None):
 	"""Choose the largest positive batch holding, preferring one that covers the row quantity."""
 	if not batch_no:
 		return None
@@ -209,6 +215,7 @@ def get_batch_source_warehouse(batch_no, required_qty, company=None):
 	holdings = [
 		row for row in (get_batch_qty(batch_no=batch_no) or [])
 		if row.get("warehouse")
+		and (allowed_warehouses is None or row.get("warehouse") in allowed_warehouses)
 		and (row.get("qty") or 0) > 0
 		and (
 			not company
@@ -515,23 +522,8 @@ def create_or_assign_work_order_batch(doc, method=None):
 # ---------------------------------------------------------------------------
 
 def set_batch_no_for_fg_on_manufacture_entry(doc, method):
-	"""
-	Assign the Work Order batch to the finished-goods line on a Manufacture or
-	batched Repack Stock Entry.
-
-	Triggered on: Stock Entry save, purpose/stock_entry_type = Manufacture or Repack.
-
-	Preconditions (hard errors)
-	---------------------------
-	- Stock Entry must be flagged custom_batched = 1
-	- Stock Entry must reference a Work Order
-	- Work Order must carry custom_batch
-	- A finished-goods receipt row must be identifiable
-	"""
-	if doc.custom_batched != 1:
-		return
-
-	if _get_stock_entry_type(doc) not in BATCH_ASSIGNMENT_STOCK_ENTRY_TYPES:
+	"""Assign the WO batch after ERPNext marks finished rows on save and submit."""
+	if doc.custom_batched != 1 or _get_stock_entry_type(doc) not in ("Manufacture", "Repack"):
 		return
 
 	work_order = _get_batch_work_order(doc)
@@ -549,25 +541,27 @@ def set_batch_no_for_fg_on_manufacture_entry(doc, method):
 			  "Create or repair the Work Order batch before making this Stock Entry.").format(wo.name)
 		)
 
-	# ------------------------------------------------------------------
-	# Locate every finished-goods receipt row. A Stock Entry can contain the
-	# production item more than once, and each matching row belongs to the same
-	# Work Order batch.
-	# ------------------------------------------------------------------
+	# A delegated component and the new output can share the same generic Item Code.
 	fg_rows = [
-		item
-		for item in doc.items
-		if item.item_code == wo.production_item
+		row for row in doc.items
+		if row.is_finished_item and not row.is_scrap_item
+		and row.t_warehouse and not row.s_warehouse
+		and row.item_code == wo.production_item
 	]
-
 	if not fg_rows:
-		frappe.throw(
-			_("Could not find the FG receipt row for {0}").format(wo.production_item)
-		)
+		frappe.throw(_("Could not find the FG receipt row for {0}").format(wo.production_item))
 
-	for fg_row in fg_rows:
-		fg_row.batch_no = batch_name
-		fg_row.db_set("batch_no", fg_row.batch_no)
+	for row in fg_rows:
+		if row.serial_and_batch_bundle:
+			batches = frappe.get_all(
+				"Serial and Batch Entry", filters={"parent": row.serial_and_batch_bundle}, pluck="batch_no"
+			)
+			if set(batches) != {batch_name} or (row.batch_no and row.batch_no != batch_name):
+				frappe.throw(_("Row {0}: Finished goods require Work Order batch {1}.").format(row.idx, batch_name))
+			continue
+
+		row.batch_no = batch_name
+		row.use_serial_batch_fields = 1
 
 
 # ---------------------------------------------------------------------------
@@ -684,7 +678,7 @@ def set_batch_received_date_on_population(doc, method):
 	if entry_type == "Repack" and doc.custom_batched != 1:
 		return
 
-	if entry_type not in BATCH_ASSIGNMENT_STOCK_ENTRY_TYPES:
+	if entry_type not in RECEIVED_DATE_STOCK_ENTRY_TYPES:
 		return
 
 	user_name = frappe.db.get_value("User", doc.modified_by, "full_name") or doc.modified_by

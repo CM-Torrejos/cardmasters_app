@@ -10,7 +10,9 @@ from cardmasters_app.cardmasters_app.services.particulars import prepare_particu
 @frappe.whitelist()
 def get_sales_order_procurement_progress(sales_order_name: str, include_materials: bool = False):
     sales_order = frappe.get_doc("Sales Order", sales_order_name)
-    sales_order.check_permission("read")
+    # A readable Work Order can link to a restricted procurement source.
+    if not frappe.has_permission("Sales Order", "read", doc=sales_order):
+        return None
     return _procurement_progress(sales_order, include_materials)
 
 
@@ -25,8 +27,8 @@ def _procurement_progress(request, include_materials):
         "Item",
         filters={"name": ["in", sorted(item_codes)], "custom_procurement_service_item": 1},
         pluck="name",
-    )) if is_sales_order else set()
-    items_by_row = {row.name: row for row in request.items} if is_sales_order else {}
+    ))
+    items_by_row = {row.name: row for row in request.items}
     can_read_orders = frappe.has_permission("Purchase Order", "read")
     can_read_receipts = frappe.has_permission("Purchase Receipt", "read")
     progress = {}
@@ -54,10 +56,11 @@ def _procurement_progress(request, include_materials):
     if not (can_read_orders or can_read_receipts) or (not progress and not include_materials):
         return progress
 
-    source_links = [["sales_order_item", "in", list(items_by_row)]] if is_sales_order else []
+    detail_field = reference + "_item"
+    source_links = [[detail_field, "in", list(items_by_row)]]
     if include_materials:
         source_links.append([reference, "=", request.name])
-    link_fields = [reference, "sales_order_item"] if is_sales_order else [reference]
+    link_fields = [reference, detail_field]
     linked_purchase_items = frappe.get_all(
         "Purchase Order Item",
         filters={"parenttype": "Purchase Order", "parentfield": "items", "docstatus": 1},
@@ -77,7 +80,7 @@ def _procurement_progress(request, include_materials):
         return bool((exact and (include_materials or row.item_code in procurement_items))
                     or (include_materials and row.sales_order == request.name))
 
-    purchase_items = {row.name: row for row in linked_purchase_items if belongs(row, row.sales_order_item)}
+    purchase_items = {row.name: row for row in linked_purchase_items if belongs(row, row.get(detail_field))}
     purchase_orders = (
         _get_readable_procurement_documents("Purchase Order", purchase_items.values())
         if can_read_orders else {}
@@ -98,7 +101,7 @@ def _procurement_progress(request, include_materials):
             "receipts": [],
         }
         orders_by_item[row.name] = entry
-        group(row.item_code, row.sales_order_item, row.stock_uom)["purchase_orders"].append(entry)
+        group(row.item_code, row.get(detail_field), row.stock_uom)["purchase_orders"].append(entry)
 
     if not can_read_receipts:
         return progress
@@ -112,26 +115,29 @@ def _procurement_progress(request, include_materials):
         or_filters=receipt_links,
         fields=[
             "parent", *link_fields, "purchase_order", "purchase_order_item",
-            "item_code", "qty", "uom", "stock_uom", "stock_qty",
+            "item_code", "qty", "uom", "stock_uom", "stock_qty", "return_qty_from_rejected_warehouse",
         ],
         order_by="parent asc, idx asc",
     )
-    receipts = _get_readable_procurement_documents("Purchase Receipt", receipt_items, "posting_date")
+    receipts = _get_readable_procurement_documents("Purchase Receipt", receipt_items, "posting_date", "is_return")
     for row in receipt_items:
         receipt = receipts.get(row.parent)
         purchase_item = purchase_items.get(row.purchase_order_item)
-        sales_item = row.sales_order_item or (purchase_item.sales_order_item if purchase_item else None)
+        source_item = row.get(detail_field) or (purchase_item.get(detail_field) if purchase_item else None)
         inherited = purchase_item and purchase_item.item_code == row.item_code and not row.get(reference)
-        if not receipt or not (belongs(row, sales_item) or (include_materials and inherited)):
+        if not receipt or not (belongs(row, source_item) or (include_materials and inherited)):
             continue
 
-        entry = {**receipt, "qty": row.qty, "uom": row.uom, "stock_qty": row.stock_qty}
+        # Rejected goods never entered accepted stock. Their return must not reduce it.
+        rejected_return = receipt.is_return and row.return_qty_from_rejected_warehouse
+        entry = {**receipt, "qty": 0 if rejected_return else row.qty, "uom": row.uom,
+                 "stock_qty": 0 if rejected_return else row.stock_qty}
         order = orders_by_item.get(row.purchase_order_item)
-        if order and purchase_item.sales_order_item == sales_item and purchase_item.item_code == row.item_code:
+        if order and purchase_item.get(detail_field) == source_item and purchase_item.item_code == row.item_code:
             order["receipts"].append(entry)
         else:
             entry["is_direct"] = not (row.purchase_order or row.purchase_order_item)
-            group(row.item_code, sales_item, row.stock_uom)["purchase_receipts"].append(entry)
+            group(row.item_code, source_item, row.stock_uom)["purchase_receipts"].append(entry)
 
     return progress
 

@@ -20,7 +20,8 @@ def get_procurement(source_type, source_name):
     if source_type not in ("Sales Order", "Work Order"):
         frappe.throw(frappe._("Select a Sales Order or Work Order."))
     source = frappe.get_doc(source_type, source_name)
-    source.check_permission("read")
+    if not frappe.has_permission("Purchase Order", "read") or not frappe.has_permission(source_type, "read", doc=source):
+        return None
     work_orders = [source.name]
     po_names = set()
     if source_type == "Sales Order":
@@ -50,6 +51,18 @@ def get_procurement(source_type, source_name):
                       ["supplier", "status", "schedule_date", "is_old_subcontracting_flow", "custom_work_order"], po_links)
     if not orders:
         return []
+    # PO access alone does not grant access to the supplier directory.
+    suppliers = {po.get("supplier") for po in orders if po.get("supplier")}
+    readable = set()
+    if suppliers and frappe.has_permission("Supplier", "read"):
+        readable = {
+            name for name in frappe.get_list("Supplier", filters={"name": ["in", sorted(suppliers)]},
+                                            pluck="name", limit_page_length=0)
+            if frappe.has_permission("Supplier", "read", doc=name)
+        }
+    for po in orders:
+        if po.get("supplier") not in readable:
+            po.pop("supplier", None)
     by_po = {po.name: po for po in orders}
     for po in orders:
         po.orders = []
@@ -66,9 +79,12 @@ def get_procurement(source_type, source_name):
         )
     } if work_order_names else {}
     for po in orders:
-        po.work_order = visible_work_orders.get(po.custom_work_order)
+        parent = po.custom_work_order
+        po.work_order = visible_work_orders.get(parent)
+        if not po.work_order:
+            po.pop("custom_work_order", None)
         for sco in po.orders:
-            sco.work_order = visible_work_orders.get(sco.custom_work_order or po.custom_work_order)
+            sco.work_order = visible_work_orders.get(sco.pop("custom_work_order", None) or parent)
 
     _attach_ordered_items(scos, "Subcontracting Order", "stock_uom")
     _attach_ordered_items([po for po in orders if not po.orders or po.is_old_subcontracting_flow],

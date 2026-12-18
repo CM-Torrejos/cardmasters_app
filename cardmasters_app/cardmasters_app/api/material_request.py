@@ -14,6 +14,16 @@ def update_details(material_request, items, modified, confirm_work_orders=False)
 def make_batched_material_transfer(source_name, target_doc=None):
     """Prepare an unsaved batched Material Transfer from a submitted Material Request."""
 
+    from cardmasters_app.cardmasters_app.api.stock_entry_sources import from_production_request
+    from cardmasters_app.cardmasters_app.services.delegation_progress import is_delegated_request
+
+    request = frappe.get_cached_value("Material Request", source_name, ["material_request_type", "work_order"], as_dict=True)
+    if request and is_delegated_request(request):
+        if not target_doc:
+            target_doc = frappe.new_doc("Stock Entry")
+            target_doc.purpose = target_doc.stock_entry_type = "Material Transfer"
+        return from_production_request(source_name, target_doc)
+
     def include_item(source):
         return bool(frappe.get_cached_value("Item", source.item_code, "is_stock_item"))
 
@@ -95,5 +105,7 @@ def get_procurement_progress(material_request):
     from cardmasters_app.cardmasters_app.api.sales_order import _procurement_progress
 
     request = frappe.get_doc("Material Request", material_request)
-    request.check_permission("read")
+    # A readable Work Order can link to a restricted procurement source.
+    if not frappe.has_permission("Material Request", "read", doc=request):
+        return None
     return _procurement_progress(request, include_materials=True)

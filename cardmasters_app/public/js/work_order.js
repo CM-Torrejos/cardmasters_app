@@ -189,6 +189,7 @@ frappe.ui.form.on('Work Order', {
                                 operation_row_name: row.name,
                                 operation: row.operation,
                                 is_subcontracting_operation: row.is_subcontracting_operation,
+                                is_delegation_operation: row.is_delegation_operation,
                                 workstation_type: row.workstation_type,
                                 workstation: row.workstation,
                                 sequence_id: row.sequence_id,
@@ -223,14 +224,16 @@ frappe.ui.form.on('Work Order', {
                                         if (!operation) {
                                             set_workstation(null);
                                             row.is_subcontracting_operation = 0;
+                                            row.is_delegation_operation = 0;
                                             this.grid_row?.refresh_field('is_subcontracting_operation');
+                                            this.grid_row?.refresh_field('is_delegation_operation');
                                             return;
                                         }
 
                                         const r = await frappe.db.get_value(
                                             'Operation',
                                             operation,
-                                            ['workstation', 'is_subcontracting_operation']
+                                            ['workstation', 'is_subcontracting_operation', 'is_delegation_operation']
                                         );
 
                                         // Ignore a stale response if the user changed the operation again.
@@ -238,12 +241,21 @@ frappe.ui.form.on('Work Order', {
 
                                         set_workstation(r.message?.workstation);
                                         row.is_subcontracting_operation = cint(r.message?.is_subcontracting_operation);
+                                        row.is_delegation_operation = cint(r.message?.is_delegation_operation);
                                         this.grid_row?.refresh_field('is_subcontracting_operation');
+                                        this.grid_row?.refresh_field('is_delegation_operation');
                                     }
                                 },
                                 {
                                     label: __('Is Subcontracting Operation'),
                                     fieldname: 'is_subcontracting_operation',
+                                    read_only: 1,
+                                    fieldtype: 'Check'
+                                },
+                                {
+                                    label: __('Is Delegation Operation'),
+                                    fieldname: 'is_delegation_operation',
+                                    read_only: 1,
                                     fieldtype: 'Check'
                                 },
                                 {
@@ -413,10 +425,28 @@ var add_sourcing_buttons = function(frm) {
 
 	const group = __('Sourcing');
 	const company = frm.doc.company;
-	if (frappe.model.can_create('Purchase Order')) {
+	const choices = ['Purchase Order', 'Purchase Receipt'].filter(dt => frappe.model.can_create(dt));
+	if (choices.length) {
 		frm.add_custom_button(__('Procure'), () => {
-			frappe.new_doc('Purchase Order', { company });
+			const source = procurement_source(frm.doc);
+			const dialog = new frappe.ui.Dialog({
+				title: __('Procure'),
+				fields: choices.map(doctype => ({
+					fieldname: frappe.scrub(doctype), fieldtype: 'Button', label: __(doctype),
+					click() {
+						dialog.hide();
+						return frappe.new_doc(doctype, { company }, doc => {
+							doc.__procurement_source = source;
+							if (!doc.items?.length) frappe.model.add_child(doc, doctype + ' Item', 'items');
+							for (const row of doc.items) Object.assign(row, source);
+						});
+					}
+				}))
+			});
+			dialog.show();
 		}, group);
+	}
+	if (frappe.model.can_create('Purchase Order')) {
 		frm.add_custom_button(__('Subcontract'), () => {
 			frappe.new_doc('Purchase Order', { company, is_subcontracted: 1, custom_work_order: frm.doc.name });
 		}, group);
@@ -424,7 +454,10 @@ var add_sourcing_buttons = function(frm) {
 
 	if (frappe.model.can_create('Material Request')) {
 		frm.add_custom_button(__('Delegate'), () => {
-			frappe.new_doc('Material Request', { company, work_order: frm.doc.name });
+			frappe.new_doc('Material Request', {
+				company, work_order: frm.doc.name, material_request_type: 'Manufacture',
+				custom_for_branch: frm.doc.custom_production_branch
+			});
 		}, group);
 	}
 };
@@ -556,9 +589,10 @@ var pull_material_request_details = async function (frm) {
             mr_item_row = mr_doc.items.find(row => row.name === frm.doc.material_request_item);
         }
 
-        // Fallback Match: By production_item (item_code)
-        if (!mr_item_row && frm.doc.production_item) {
-            mr_item_row = mr_doc.items.find(row => row.item_code === frm.doc.production_item);
+        // A repeated generic code cannot identify which component is requested.
+        if (!frm.doc.material_request_item && frm.doc.production_item) {
+            const matches = mr_doc.items.filter(row => row.item_code === frm.doc.production_item);
+            if (matches.length === 1) mr_item_row = matches[0];
         }
 
         // 4. Map value if found
@@ -586,21 +620,33 @@ frappe.ui.form.on('Work Order Operation', {
 	async operation(frm, cdt, cdn) {
 		const row = frappe.get_doc(cdt, cdn);
 		const operation = row.operation;
-		const result = operation && await frappe.db.get_value('Operation', operation, 'is_subcontracting_operation');
+		const result = operation && await frappe.db.get_value('Operation', operation, ['is_subcontracting_operation', 'is_delegation_operation']);
 		if (row.operation === operation) {
-			return frappe.model.set_value(cdt, cdn, 'is_subcontracting_operation', cint(result?.message?.is_subcontracting_operation));
+			return frappe.model.set_value(cdt, cdn, {
+				is_subcontracting_operation: cint(result?.message?.is_subcontracting_operation),
+				is_delegation_operation: cint(result?.message?.is_delegation_operation)
+			});
 		}
 	},
 });
+
+function procurement_source(doc) {
+	// Match the explicit WO source used by get_work_order_source. An older WO
+	// with conflicting native references cannot safely supply a default.
+	const field = { 'Sales Order': 'sales_order', 'Material Request': 'material_request' }[doc.custom_document];
+	if (field) {
+		const name = doc.custom_document_id || doc[field];
+		return name ? { [field]: name } : {};
+	}
+	if (doc.custom_document || Boolean(doc.sales_order) === Boolean(doc.material_request)) return {};
+	return doc.sales_order ? { sales_order: doc.sales_order } : { material_request: doc.material_request };
+}
 
 async function render_work_order_procurement(frm) {
 	const wrapper = frm.fields_dict.custom_procurement_progress?.$wrapper;
 	if (!wrapper) return;
 	const request = frm.__procurement_request = (frm.__procurement_request || 0) + 1;
-	const sales_order = frm.doc.sales_order ||
-		(frm.doc.custom_document === 'Sales Order' && frm.doc.custom_document_id);
-	const material_request = frm.doc.material_request ||
-		(frm.doc.custom_document === 'Material Request' && frm.doc.custom_document_id);
+	const { sales_order, material_request } = procurement_source(frm.doc);
 	const { progress_message, progress_card_styles, render_procurement_dashboard } = cardmasters.procurement;
 	const has_source = sales_order || material_request;
 	wrapper.html(progress_message(__('Loading procurement…')));
@@ -610,12 +656,13 @@ async function render_work_order_procurement(frm) {
 				: 'cardmasters_app.cardmasters_app.api.material_request.get_procurement_progress',
 			sales_order ? { sales_order_name: sales_order, include_materials: true } : { material_request }
 		).catch(() => null) : null,
-		frm.is_new() ? [] : cardmasters.procurement.load_subcontracting('Work Order', frm.doc.name)
+		frm.is_new() ? null : cardmasters.procurement.load_subcontracting('Work Order', frm.doc.name)
 	]);
 	if (request !== frm.__procurement_request) return;
 	const overview = groups ? render_procurement_dashboard(Object.entries(groups), sales_order ? 'Sales Order' : 'Material Request')
-		: progress_message(has_source ? __('Procurement information unavailable.') : __('Link a Sales Order or Material Request to view procurement.'));
-	wrapper.html(progress_card_styles() + overview + cardmasters.procurement.render_subcontracting(subcontracting));
+		: has_source ? '' : progress_message(__('Link a Sales Order or Material Request to view procurement.'));
+	const scope = groups && overview ? progress_message(__('Purchasing activity is shared across all work for {0}.', [frappe.utils.escape_html(sales_order || material_request)])) : '';
+	wrapper.html(progress_card_styles() + scope + overview + cardmasters.procurement.render_subcontracting(subcontracting));
 }
 
 frappe.ui.form.on('Work Order', {

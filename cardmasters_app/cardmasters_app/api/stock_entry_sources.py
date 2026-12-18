@@ -175,6 +175,26 @@ def pull_rows(doctype, name, target_doc, args):
 	if not target.stock_entry_type:
 		target.set_stock_entry_type()
 
+	from cardmasters_app.cardmasters_app.services.delegation_progress import (
+		dispatch_warehouses, is_delegated_request,
+	)
+
+	delegated = doctype == "Material Request" and is_delegated_request(source) and target.purpose == "Material Transfer"
+	if delegated:
+		sources = dispatch_warehouses(source.custom_production_branch)
+		if target.outgoing_stock_entry or (target.from_warehouse and target.from_warehouse not in sources):
+			frappe.throw(_("Start a dispatch from the producing branch {0}.").format(source.custom_production_branch))
+		if target.to_warehouse and frappe.get_cached_value("Warehouse", target.to_warehouse, "warehouse_type") != "Transit":
+			frappe.throw(_("Choose a Transit destination for the delegated dispatch."))
+		if not target.add_to_transit and any(row.item_code for row in target.items):
+			frappe.throw(_("Enable Add to Transit before adding a delegation to this transfer."))
+		target.add_to_transit = 1
+		if not target.to_warehouse:
+			transit = frappe.get_all("Warehouse", filters=dict(company=source.company, is_group=0,
+				disabled=0, warehouse_type="Transit"), pluck="name", limit=2)
+			if len(transit) == 1:
+				target.to_warehouse = transit[0]
+
 	selected = set((frappe.parse_json(args) or {}).get("filtered_children") or [])
 	added = 0
 	source_field = SOURCE_ROW_FIELDS[doctype]
@@ -206,7 +226,9 @@ def pull_rows(doctype, name, target_doc, args):
 			if frappe.get_cached_value("Item", item.item_code, "has_batch_no"):
 				batch = request_batch(name, item.name, item.item_code)
 				allocations = {batch: qty}
-				warehouse = target.from_warehouse or get_batch_source_warehouse(batch, qty, source.company)
+				warehouse = target.from_warehouse or get_batch_source_warehouse(
+					batch, qty, source.company, allowed_warehouses=sources if delegated else None
+				)
 
 		# Keep available purchase-receipt batches as a preference. The remainder
 		# may use ERPNext's normal outward selection.
@@ -268,3 +290,17 @@ def draft_allocations(target, source_field):
 			key = (existing.s_warehouse or target.from_warehouse, batch)
 			reserved[key] = reserved.get(key, 0) + held
 	return reserved, already_pulled, pulled_batches
+
+
+@frappe.whitelist()
+def make_stock_in_entry(source_name, target_doc=None):
+	"""ERPNext defaults transit receipts to the MR production warehouse."""
+	from erpnext.stock.doctype.stock_entry.stock_entry import make_stock_in_entry as make_receipt
+	from cardmasters_app.cardmasters_app.services.delegation_progress import dispatch_requests
+
+	doc = make_receipt(source_name, target_doc)
+	requests = dispatch_requests(source_name)
+	for row in doc.items:
+		if row.ste_detail in requests and row.against_stock_entry == source_name:
+			row.t_warehouse = requests[row.ste_detail].destination
+	return doc

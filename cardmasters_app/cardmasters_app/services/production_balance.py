@@ -117,6 +117,18 @@ def _update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chi
     from erpnext.controllers.accounts_controller import update_child_qty_rate as update
 
     args = (parent_doctype, trans_items, parent_doctype_name, child_docname)
+    if parent_doctype == "Purchase Order":
+        from .procurement_balance import capture, compare
+        from .procurement_source import validate_order_increases
+
+        # Native Update Items writes child rows before saving the submitted parent.
+        before = frappe.get_doc(parent_doctype, parent_doctype_name, for_update=True)
+        before.check_permission("write")
+        capture(before)
+        result = update(*args)
+        validate_order_increases(before, frappe.get_doc(parent_doctype, parent_doctype_name))
+        compare(before)
+        return result
     if parent_doctype != "Sales Order":
         return update(*args)
     order = frappe.get_doc("Sales Order", parent_doctype_name, for_update=True)
@@ -148,6 +160,8 @@ def _update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chi
         replaced = not row or row.item_code != item.item_code or row.stock_uom != item.stock_uom
         if validate_change(item, balances[item.name], flt(row.stock_qty) if row else 0, replaced):
             warnings.append(str(item.idx))
+    from .procurement_balance import warn_reduced_demand
+    warn_reduced_demand(order, current)
     if warnings:
         frappe.msgprint(_("Existing production exceeds ordered quantity on original rows {0}. Review the linked Work Orders.")
                         .format(", ".join(warnings)), indicator="orange")
