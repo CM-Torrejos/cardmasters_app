@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 
-from cardmasters_app.cardmasters_app.api.production_review import review
+from cardmasters_app.cardmasters_app.api.production_review import review, sync_particulars
 from cardmasters_app.cardmasters_app.services import production_balance as pb
 
 
@@ -108,3 +108,44 @@ class TestProductionBalance(TestCase):
                 patch("erpnext.controllers.accounts_controller.update_child_qty_rate"):
             with self.assertRaises(frappe.ValidationError):
                 pb._update_child_qty_rate("Sales Order", '[{"docname":"line1","item_code":"PVC","uom":"Box"}]', "SO")
+
+
+class TestSyncParticulars(TestCase):
+    def setUp(self):
+        self.work = wo(modified="now", check_permission=MagicMock(), db_set=MagicMock(), add_comment=MagicMock())
+        self.row = item(custom_particulars=" <p>Red</p> ")
+        self.order = SimpleNamespace(name="SO", docstatus=1, check_permission=MagicMock(),
+                                     items=[item(name="other"), self.row])
+        docs = patch.object(frappe, "get_doc", side_effect=[self.work, self.order])
+        docs.start()
+        self.addCleanup(docs.stop)
+
+    def test_sync_exact_row_and_html(self):
+        self.assertTrue(review(self.row, self.work).particulars_conflict)
+        self.assertTrue(sync_particulars("WO", "now"))
+        self.work.check_permission.assert_called_once_with("write")
+        self.order.check_permission.assert_called_once_with("read")
+        self.work.db_set.assert_called_once_with("custom_particulars", " <p>Red</p> ", notify=True)
+        self.work.add_comment.assert_called_once()
+
+    def test_empty_sales_particulars_clear_work_order(self):
+        self.row.custom_particulars = ""
+        sync_particulars("WO", "now")
+        self.work.db_set.assert_called_once_with("custom_particulars", "", notify=True)
+
+    def test_resolved_conflict_is_noop(self):
+        self.row.custom_particulars = " Blue "
+        self.assertFalse(sync_particulars("WO", "now"))
+        self.work.db_set.assert_not_called()
+
+    def test_bad_link_is_not_a_particulars_conflict(self):
+        self.row.parent = "OTHER"
+        self.assertFalse(review(self.row, self.work).particulars_conflict)
+        with self.assertRaises(frappe.ValidationError):
+            sync_particulars("WO", "now")
+        self.work.db_set.assert_not_called()
+
+    def test_stale_work_order_is_not_overwritten(self):
+        with self.assertRaises(frappe.ValidationError):
+            sync_particulars("WO", "old")
+        self.work.db_set.assert_not_called()
