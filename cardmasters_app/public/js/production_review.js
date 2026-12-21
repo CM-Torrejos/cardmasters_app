@@ -17,6 +17,7 @@ cardmasters.production.refresh = async function (frm) {
     wrapper.find(".cm-production-review").remove();
     const wo = frm.doctype === "Work Order";
     const doc = frm.doc;
+    if (wo) frm.remove_custom_button(__("Sync Particulars"), __("Options"));
     if (frm.is_new() || doc.docstatus === 2 || (!wo && doc.docstatus !== 1)) return;
     if (wo && (!doc.sales_order || doc.custom_production_type === "Backjob" ||
         ["Closed", "Stopped"].includes(doc.status))) return;
@@ -34,6 +35,23 @@ cardmasters.production.refresh = async function (frm) {
         return;
     }
     if (token !== frm.__production_review_token || frm.doc.name !== doc.name) return;
+    if (wo && frm.has_perm("write") && !frm.is_dirty() &&
+        result.comparisons?.some(row => row.work_order === doc.name && row.particulars_conflict)) {
+        const modified = doc.modified;
+        frm.add_custom_button(__("Sync Particulars"), () => {
+            frappe.confirm(__("Replace Work Order particulars with the current particulars from the linked Sales Order item?"), async () => {
+                if (frm.doc !== doc || token !== frm.__production_review_token) return;
+                if (frm.is_dirty()) return frappe.msgprint(__("Save your changes before syncing particulars."));
+                const {message: changed} = await frappe.call({
+                    method: "cardmasters_app.cardmasters_app.api.production_review.sync_particulars",
+                    args: {work_order: doc.name, modified},
+                    freeze: true,
+                });
+                await frm.reload_doc();
+                frappe.show_alert(changed ? __("Particulars synced.") : __("Particulars already match."));
+            });
+        }, __("Options"));
+    }
     if (result.pending) {
         const notice = $('<div class="cm-production-review alert alert-warning mb-2"></div>');
         const names = {removed: __("Remove item"), custom_particulars: __("Particulars"),

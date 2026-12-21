@@ -14,6 +14,7 @@ def review(item, wo, include_values=False):
         result.issue = _("Check item link or stock unit")
         return result
     if normalize(item.custom_particulars) != normalize(wo.custom_particulars):
+        result.particulars_conflict = True
         result.issue = _("Particulars")
         if include_values:
             result.changes.append(dict(label=result.issue, sales=item.custom_particulars or "",
@@ -57,3 +58,27 @@ def get_review(sales_order, work_order=None):
                 ])
     return dict(pending=notice, comparisons=comparisons, balances={} if work_order else
                 {k: b.summary() for k, b in load_balances(order.items).items()})
+
+
+@frappe.whitelist(methods=["POST"])
+def sync_particulars(work_order: str, modified: str):
+    wo = frappe.get_doc("Work Order", work_order, for_update=True)
+    wo.check_permission("write")
+    if str(wo.modified) != modified:
+        frappe.throw(_("Work Order changed. Reload before syncing particulars."))
+    if (wo.docstatus == 2 or wo.status in ARCHIVED or wo.custom_production_type == "Backjob"
+            or not wo.sales_order or not wo.sales_order_item):
+        frappe.throw(_("This Work Order cannot sync particulars."))
+
+    order = frappe.get_doc("Sales Order", wo.sales_order, for_update=True)
+    order.check_permission("read")
+    item = next((row for row in order.items if row.name == wo.sales_order_item), None)
+    if order.docstatus != 1 or not matches(item, wo):
+        frappe.throw(_("Check the linked Sales Order item and stock unit before syncing."))
+    if not review(item, wo).particulars_conflict:
+        return False
+
+    wo.db_set("custom_particulars", item.custom_particulars, notify=True)
+    message = _("Synced Particulars from Sales Order {0}, row {1}.").format(order.name, item.idx)
+    wo.add_comment("Info", text=f'<span class="cm-work-order-update">{message}</span>')
+    return True

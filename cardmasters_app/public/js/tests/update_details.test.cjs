@@ -267,3 +267,51 @@ test('repeated MR item codes show particulars and select the exact child row', a
 	await dialog.primary_action({ material_request_item: dialog.fields[0].options[1].value });
 	assert.equal(picked, items[1]);
 });
+
+test('Sync Particulars follows the current Work Order review and reloads after confirmation', async () => {
+	const comparison = {work_order: 'WO', issue: 'Check item link or stock unit'};
+	const calls = [];
+	const context = vm.createContext({
+		cardmasters: {production: {}}, __: text => text,
+		frappe: {
+			provide() {}, xcall: async () => ({comparisons: [comparison]}),
+			confirm: (_, accept) => { context.accept = accept; },
+			call: async request => { calls.push(request); return {message: true}; },
+			show_alert() {},
+		},
+		$: () => wrapper,
+	});
+	const wrapper = {
+		find() { return this; }, remove() {}, prepend() {}, append() {},
+		addClass() { return this; }, text() { return this; }, appendTo() { return this; }, on() {},
+	};
+	vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'production_review.js'), 'utf8'), context);
+	let action, reloads = 0;
+	const frm = {
+		doctype: 'Work Order', doc: {name: 'WO', modified: 'now', docstatus: 1, sales_order: 'SO'},
+		layout: {wrapper}, is_new: () => false, is_dirty: () => false, has_perm: () => true,
+		remove_custom_button() { action = undefined; },
+		add_custom_button(label, handler, group) {
+			assert.equal(label, 'Sync Particulars');
+			assert.equal(group, 'Options');
+			action = handler;
+		},
+		reload_doc() { reloads++; },
+	};
+	const refresh = () => context.cardmasters.production.refresh(frm);
+	await refresh();
+	assert.equal(action, undefined);
+	comparison.issue = 'Particulars';
+	comparison.particulars_conflict = true;
+	await refresh();
+	action();
+	assert.equal(calls.length, 0);
+	await context.accept();
+	assert.equal(calls[0].method, 'cardmasters_app.cardmasters_app.api.production_review.sync_particulars');
+	assert.deepEqual({...calls[0].args}, {work_order: 'WO', modified: 'now'});
+	assert.equal(reloads, 1);
+	comparison.issue = '';
+	delete comparison.particulars_conflict;
+	await refresh();
+	assert.equal(action, undefined);
+});
